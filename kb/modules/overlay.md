@@ -9,10 +9,15 @@ Owns `app/src/main/java/com/bgtube/overlay/`. See [[decisions]] (item 4) and [[p
 
 ## Code map
 - Seam (orchestrator-owned, root package): `PlayerLauncher.open(context, url)` is the only hand-off to the player.
-- Nothing in `overlay/` yet (M0 scaffold only).
+- `overlay/YouTubePlaybackDetector.kt` — pure: `SessionSnapshot` list → `DetectedVideo?` (YouTube pkg + PLAYING only).
+- `overlay/YouTubePlaybackState.kt` — `StateFlow<DetectedVideo?>` singleton (M5 collects it).
+- `overlay/YouTubeListenerService.kt` — thin `NotificationListenerService`; tracks MediaSessions, never reads notifications.
+- `overlay/OverlayPermissions.kt` — pure permission state + `NotificationAccess` parser; `OverlayPermissionChecker.kt` — Android glue (check + settings intents).
 
 ## Public interfaces
 - You call `PlayerLauncher`; you never import `player/` internals.
+- `YouTubePlaybackState.detected: StateFlow<DetectedVideo?>`; `OverlayPermissionChecker.check(context): OverlayPermissions` (`canShowBubble`, `missing`, `RequiredPermission.why`) and `settingsIntent(context, permission)` for the UI to render.
+- `DetectedVideo.title` may be null (no metadata); YouTube gives no video id, so hand-off is a best-effort search match.
 
 ## Verify
 ```bash
