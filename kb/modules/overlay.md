@@ -1,0 +1,27 @@
+---
+type: module
+owner: overlay
+updated: 2026-12-09
+---
+# Overlay module
+
+Owns `app/src/main/java/com/bgtube/overlay/`. See [[decisions]] (item 4) and [[plan]].
+
+## Code map
+- Seam (orchestrator-owned, root package): `PlayerLauncher.open(context, url)` is the only hand-off to the player.
+- Nothing in `overlay/` yet (M0 scaffold only).
+
+## Public interfaces
+- You call `PlayerLauncher`; you never import `player/` internals.
+
+## Verify
+```bash
+export JAVA_HOME=$HOME/.local/opt/jdk ANDROID_HOME=$HOME/.local/opt/android-sdk PATH=$JAVA_HOME/bin:$PATH
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+## Gotchas
+- No sudo on this machine: toolchain lives in `~/.local/opt` (see [[decisions]] item 6).
+- Manifest entries (service, permissions) are orchestrator-owned: request them via `/conflict-report` with the exact XML.
+- Never log notification contents (title/channel of other apps) or URLs.
+- Overlay service uses `foregroundServiceType="specialUse"`; post its notification immediately (Android 14+).
