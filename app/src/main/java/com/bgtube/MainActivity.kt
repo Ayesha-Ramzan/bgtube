@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bgtube.overlay.OverlayPermissionChecker
+import com.bgtube.overlay.OverlayPermissions
 import com.bgtube.overlay.RequiredPermission
 import com.bgtube.player.BgTubePlayerLauncher
 import com.bgtube.player.Playback
@@ -25,7 +26,7 @@ import com.bgtube.ui.PlayerScreen
 
 class MainActivity : ComponentActivity() {
     private lateinit var playback: Playback
-    private var missingPermissions by mutableStateOf(emptyList<RequiredPermission>())
+    private var permissions by mutableStateOf(OverlayPermissions(false, false))
 
     // Refusing only hides the notification; playback works either way, so the result is unused.
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -35,7 +36,7 @@ class MainActivity : ComponentActivity() {
         playback = Playback.get(this)
         setContent {
             MaterialTheme(if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                PlayerScreen(playback.controller, playback.player, missingPermissions, ::openSettings)
+                PlayerScreen(playback.controller, playback.player, permissions, ::openSettings)
             }
         }
         // Not on recreation: rotating the phone must not restart the video.
@@ -58,7 +59,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // Re-read here: the user comes back from the settings screens through onResume.
-        missingPermissions = OverlayPermissionChecker.check(this).missing
+        permissions = OverlayPermissionChecker.check(this)
     }
 
     override fun onStop() {
