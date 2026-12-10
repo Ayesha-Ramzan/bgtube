@@ -3,6 +3,7 @@ package com.bgtube.ui
 import android.view.View
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,8 @@ import com.bgtube.player.PLAYBACK_SPEEDS
 
 fun speedLabel(speed: Float): String = "${speed.toString().removeSuffix(".0")}x"
 
+fun qualityLabel(quality: Int?): String = if (quality == null) "Auto" else "${quality}p"
+
 /**
  * The video with its controls, the same in the page and in fullscreen. Media3's view brings
  * play/pause, 10 s back and forward, the seek bar and the fullscreen button; speed and lock sit on
@@ -45,10 +48,14 @@ fun VideoPane(
     onLock: (Boolean) -> Unit,
     speed: Float,
     onSpeed: (Float) -> Unit,
+    qualities: List<Int>,
+    quality: Int?,
+    onQuality: (Int?) -> Unit,
     modifier: Modifier,
 ) {
     var controlsVisible by remember { mutableStateOf(false) }
     var speedMenuOpen by remember { mutableStateOf(false) }
+    var qualityMenuOpen by remember { mutableStateOf(false) }
 
     Box(modifier) {
         AndroidView(
@@ -94,27 +101,54 @@ fun VideoPane(
                 },
             )
             OverlayButton("Unlock", Modifier.align(Alignment.TopEnd).padding(8.dp)) { onLock(false) }
-        } else if (controlsVisible || speedMenuOpen) {
-            // The open menu keeps the row: Media3 hides its controls after a few seconds.
-            Row(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                SpeedPicker(speed, onSpeed, speedMenuOpen) { speedMenuOpen = it }
-                OverlayButton("Lock", Modifier.padding(start = 8.dp)) { onLock(true) }
+        } else if (controlsVisible || speedMenuOpen || qualityMenuOpen) {
+            // An open menu keeps the row: Media3 hides its controls after a few seconds.
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (!audioOnly && qualities.isNotEmpty()) {
+                    Picker(
+                        choices = listOf(null) + qualities,
+                        selected = quality,
+                        label = ::qualityLabel,
+                        open = qualityMenuOpen,
+                        onOpen = { qualityMenuOpen = it },
+                        onPick = onQuality,
+                    )
+                }
+                Picker(
+                    choices = PLAYBACK_SPEEDS,
+                    selected = speed,
+                    label = ::speedLabel,
+                    open = speedMenuOpen,
+                    onOpen = { speedMenuOpen = it },
+                    onPick = onSpeed,
+                )
+                OverlayButton("Lock") { onLock(true) }
             }
         }
     }
 }
 
 @Composable
-private fun SpeedPicker(speed: Float, onSpeed: (Float) -> Unit, open: Boolean, onOpen: (Boolean) -> Unit) {
+private fun <T> Picker(
+    choices: List<T>,
+    selected: T,
+    label: (T) -> String,
+    open: Boolean,
+    onOpen: (Boolean) -> Unit,
+    onPick: (T) -> Unit,
+) {
     Box {
-        OverlayButton(speedLabel(speed)) { onOpen(true) }
+        OverlayButton(label(selected)) { onOpen(true) }
         DropdownMenu(expanded = open, onDismissRequest = { onOpen(false) }) {
-            PLAYBACK_SPEEDS.forEach { choice ->
+            choices.forEach { choice ->
                 DropdownMenuItem(
-                    text = { Text(speedLabel(choice) + if (choice == speed) "  ✓" else "") },
+                    text = { Text(label(choice) + if (choice == selected) "  ✓" else "") },
                     onClick = {
                         onOpen(false)
-                        onSpeed(choice)
+                        onPick(choice)
                     },
                 )
             }

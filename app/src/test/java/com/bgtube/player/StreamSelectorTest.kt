@@ -1,5 +1,6 @@
 package com.bgtube.player
 
+import com.bgtube.VideoQuality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -36,11 +37,33 @@ class StreamSelectorTest {
     }
 
     @Test
-    fun qualityIsTheShortSide() {
-        assertEquals(720, qualityOf(width = 1280, height = 720))
-        assertEquals(720, qualityOf(width = 720, height = 1280))
+    fun qualityIsTheLabelledTierThenTheShortSide() {
+        assertEquals(720, qualityOf("720p60", width = 1280, height = 546))
+        assertEquals(720, qualityOf("", width = 720, height = 1280))
         // Unknown width: keep what is known.
-        assertEquals(480, qualityOf(width = 0, height = 480))
+        assertEquals(480, qualityOf(null, width = 0, height = 480))
+    }
+
+    @Test
+    fun offersOnlyTheQualitiesTheVideoHas() {
+        val result = select(
+            listOf(video("4k", 2160), video("fhd", 1080), video("hd", 720), video("sd", 360, muxed = true)),
+            listOf(audio("a", 128)),
+        )
+        assertEquals(
+            listOf(
+                VideoQuality(1080, "https://v/fhd", "https://a/a"),
+                VideoQuality(720, "https://v/hd", "https://a/a"),
+                VideoQuality(360, "https://v/sd", "https://v/sd"),
+            ),
+            result.qualities,
+        )
+        assertEquals("https://v/hd", result.videoUrl)
+    }
+
+    @Test
+    fun anAudioOnlyVideoOffersNoQuality() {
+        assertEquals(emptyList<VideoQuality>(), select(audio = listOf(audio("a", 128))).qualities)
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.bgtube.player
 import com.bgtube.AudioResult
 import com.bgtube.ResolvedStreams
 import com.bgtube.StreamExtractor
+import com.bgtube.VideoQuality
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -168,6 +169,42 @@ class PlayerControllerTest {
 
         assertEquals(1.5f, controller.state.value.speed)
         assertEquals(1.5f, engine.appliedSpeed)
+    }
+
+    @Test
+    fun pickingAQualityKeepsPositionAndPlayStateAndAudioModeStaysAudioOnly() {
+        val low = VideoQuality(360, "https://v/low", "https://v/low")
+        val video = streams("one").copy(qualities = listOf(low))
+        controller.open(LINK)
+        extractor.requests[0].second.complete(video)
+        engine.positionMs = 42_000
+        engine.playWhenReady = false
+
+        controller.setQuality(360)
+        val picked = video.copy(videoUrl = low.videoUrl, audioUrl = low.audioUrl)
+        assertEquals(Load(picked, 42_000, false, PlaybackMode.VIDEO), engine.loads.last())
+
+        controller.setMode(PlaybackMode.AUDIO)
+        assertEquals(Load(video, 42_000, false, PlaybackMode.AUDIO), engine.loads.last())
+
+        controller.setMode(PlaybackMode.VIDEO)
+        assertEquals(picked, engine.loads.last().streams)
+    }
+
+    @Test
+    fun anUnofferedQualityIsIgnoredAndANewVideoStartsAtAuto() {
+        val video = streams("one").copy(qualities = listOf(VideoQuality(360, "https://v/low", "https://a/one")))
+        controller.open(LINK)
+        extractor.requests[0].second.complete(video)
+
+        controller.setQuality(1080)
+        assertEquals(1, engine.loads.size)
+
+        controller.setQuality(360)
+        controller.play()
+
+        assertNull(controller.state.value.quality)
+        assertTrue(controller.state.value.qualities.isEmpty())
     }
 
     @Test

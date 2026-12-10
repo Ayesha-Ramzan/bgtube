@@ -121,6 +121,9 @@ fun PlayerScreen(
                         onLock = { lockRequested = it },
                         speed = state.speed,
                         onSpeed = controller::setSpeed,
+                        qualities = state.qualities,
+                        quality = state.quality,
+                        onQuality = controller::setQuality,
                         modifier = if (fullscreen) {
                             Modifier.fillMaxSize()
                         } else {

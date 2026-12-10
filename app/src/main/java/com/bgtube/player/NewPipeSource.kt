@@ -24,7 +24,7 @@ object NewPipeSource {
         val info = StreamInfo.getInfo(ServiceList.YouTube, canonicalUrl)
         val video = (info.videoOnlyStreams + info.videoStreams)
             .filter { it.isPlainUrl() }
-            .map { VideoCandidate(it.content, qualityOf(it.width, it.height), it.codec, muxed = !it.isVideoOnly()) }
+            .map { VideoCandidate(it.content, qualityOf(it.getResolution(), it.width, it.height), it.codec, muxed = !it.isVideoOnly()) }
         val audio = info.audioStreams
             .filter { it.isPlainUrl() }
             .map {
