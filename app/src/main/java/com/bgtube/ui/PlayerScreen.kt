@@ -7,11 +7,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
@@ -19,12 +21,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,10 +38,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.bgtube.overlay.OverlayPermissions
@@ -91,64 +97,32 @@ fun PlayerScreen(
             } else {
                 Modifier.safeDrawingPadding().verticalScroll(scroll).padding(16.dp)
             },
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (!fullscreen) {
-                val colors = MaterialTheme.colorScheme
-                OutlinedTextField(
-                    value = state.link,
-                    onValueChange = controller::onLinkChange,
-                    label = { Text("YouTube link") },
-                    singleLine = true,
-                    // Neutral when focused: red is kept for the primary action.
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = colors.onSurface,
-                        focusedLabelColor = colors.onSurface,
-                        cursorColor = colors.onSurface,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
+                Header(onOpenFile = {
+                    try {
+                        pickFile.launch(arrayOf("video/*", "audio/*"))
+                    } catch (e: ActivityNotFoundException) {
+                        Toast.makeText(context, "This phone has no file picker.", Toast.LENGTH_LONG).show()
+                    }
+                })
+                LinkInput(
+                    link = state.link,
+                    canStop = canStop(state.status),
+                    onLinkChange = controller::onLinkChange,
+                    onPlay = controller::play,
+                    onStop = controller::stop,
+                    onPaste = { clipboard.getText()?.let { controller.onLinkChange(it.text.trim()) } },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = controller::play, enabled = state.link.isNotBlank()) { Text("Play") }
-                    FilledTonalButton(onClick = {
-                        clipboard.getText()?.let { controller.onLinkChange(it.text.trim()) }
-                    }) { Text("Paste") }
-                    FilledTonalButton(onClick = { controller.onLinkChange("") }) { Text("Clear") }
-                }
-                // A second row: all five do not fit across a narrow phone.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = {
-                        try {
-                            pickFile.launch(arrayOf("video/*", "audio/*"))
-                        } catch (e: ActivityNotFoundException) {
-                            Toast.makeText(context, "This phone has no file picker.", Toast.LENGTH_LONG).show()
-                        }
-                    }) { Text("Open file") }
-                    if (state.status == PlayerStatus.Loading || state.status is PlayerStatus.Ready) {
-                        FilledTonalButton(onClick = controller::stop) { Text("Stop") }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PlaybackMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = state.mode == mode,
-                            onClick = { controller.setMode(mode) },
-                            label = { Text(if (mode == PlaybackMode.VIDEO) "Video" else "Audio only") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = colors.secondaryContainer,
-                                labelColor = colors.onSurface,
-                                selectedContainerColor = colors.onSurface,
-                                selectedLabelColor = colors.surface,
-                            ),
-                            border = null,
-                        )
-                    }
-                }
+                ModeSwitch(state.mode, controller::setMode)
             }
             when (val status = state.status) {
                 PlayerStatus.Idle -> Unit
-                PlayerStatus.Loading ->
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PlayerStatus.Loading -> CircularProgressIndicator(
+                    Modifier.align(Alignment.CenterHorizontally),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 is PlayerStatus.Failed -> Text(status.error.message(), color = MaterialTheme.colorScheme.error)
                 is PlayerStatus.Ready -> {
                     VideoPane(
@@ -177,47 +151,155 @@ fun PlayerScreen(
     }
 }
 
+/** There is something to stop while a video loads or is loaded. */
+fun canStop(status: PlayerStatus): Boolean =
+    status == PlayerStatus.Loading || status is PlayerStatus.Ready
+
+@Composable
+private fun Header(onOpenFile: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "BGTube",
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        FilledTonalButton(onClick = onOpenFile) { ButtonLabel("Open file") }
+    }
+}
+
+@Composable
+private fun LinkInput(
+    link: String,
+    canStop: Boolean,
+    onLinkChange: (String) -> Unit,
+    onPlay: () -> Unit,
+    onStop: () -> Unit,
+    onPaste: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = link,
+            onValueChange = onLinkChange,
+            label = { Text("YouTube link") },
+            singleLine = true,
+            // Neutral when focused: red is kept for the primary action.
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = colors.onSurface,
+                focusedLabelColor = colors.onSurface,
+                cursorColor = colors.onSurface,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Equal shares of the row. The default side padding would clip the labels at 360 dp.
+            val size = Modifier.weight(1f).height(48.dp)
+            val padding = PaddingValues(horizontal = 4.dp)
+            Button(onPlay, size, enabled = link.isNotBlank(), contentPadding = padding) {
+                ButtonLabel("Play")
+            }
+            FilledTonalButton(onStop, size, enabled = canStop, contentPadding = padding) {
+                ButtonLabel("Stop")
+            }
+            FilledTonalButton(onPaste, size, contentPadding = padding) { ButtonLabel("Paste") }
+            FilledTonalButton({ onLinkChange("") }, size, contentPadding = padding) {
+                ButtonLabel("Clear")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ButtonLabel(text: String) {
+    Text(text, maxLines = 1, softWrap = false)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModeSwitch(selected: PlaybackMode, onSelect: (PlaybackMode) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        PlaybackMode.entries.forEachIndexed { index, mode ->
+            SegmentedButton(
+                selected = selected == mode,
+                onClick = { onSelect(mode) },
+                shape = SegmentedButtonDefaults.itemShape(index, PlaybackMode.entries.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = colors.onSurface,
+                    activeContentColor = colors.surface,
+                    activeBorderColor = colors.onSurface,
+                    inactiveContainerColor = colors.surface,
+                    inactiveContentColor = colors.onSurface,
+                    inactiveBorderColor = colors.onSurface,
+                ),
+                // No check mark: the filled half already says which one is on.
+                icon = {},
+            ) {
+                ButtonLabel(if (mode == PlaybackMode.VIDEO) "Video" else "Audio only")
+            }
+        }
+    }
+}
+
 @Composable
 private fun PermissionList(permissions: OverlayPermissions, onGrant: (RequiredPermission) -> Unit) {
-    Text("For the floating icon on YouTube", style = MaterialTheme.typography.titleSmall)
-    RequiredPermission.entries.forEach { permission ->
-        val allowed = permission !in permissions.missing
-        val name = when (permission) {
-            RequiredPermission.NOTIFICATION_ACCESS -> "Notification access"
-            RequiredPermission.DRAW_OVER_APPS -> "Display over other apps"
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Floating icon on YouTube", style = MaterialTheme.typography.titleSmall)
+            RequiredPermission.entries.forEach { permission ->
+                PermissionRow(permission, permission !in permissions.missing) { onGrant(permission) }
+            }
         }
-        Surface(
-            Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.secondaryContainer,
+    }
+}
+
+@Composable
+private fun PermissionRow(permission: RequiredPermission, allowed: Boolean, onGrant: () -> Unit) {
+    // Shorter than RequiredPermission.why, which runs to several lines.
+    val (name, why) = when (permission) {
+        RequiredPermission.NOTIFICATION_ACCESS ->
+            "Notification access" to "Reads only what the YouTube app is playing."
+        RequiredPermission.DRAW_OVER_APPS ->
+            "Display over other apps" to "Shows the icon on top of YouTube."
+    }
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    Column {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(name, style = MaterialTheme.typography.titleSmall)
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.bodyMedium)
                 Text(
                     if (allowed) "Allowed" else "Not allowed",
                     style = MaterialTheme.typography.labelMedium,
                     color = secondary,
                 )
-                Text(permission.why, style = MaterialTheme.typography.bodySmall, color = secondary)
-                if (permission == RequiredPermission.NOTIFICATION_ACCESS && !allowed) {
-                    // Android 13+ greys the switch out for apps installed from an APK file.
-                    Text(
-                        "If the switch is greyed out: App info > menu (three dots) > Allow restricted settings.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = secondary,
-                    )
-                }
-                FilledTonalButton(
-                    onClick = { onGrant(permission) },
-                    // White on the grey card, or the button would not be seen.
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                ) {
-                    Text(if (allowed) "Open settings" else "Allow ${name.lowercase()}")
-                }
             }
+            FilledTonalButton(
+                onClick = onGrant,
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                // White on the grey card, or the button would not be seen.
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                ButtonLabel(if (allowed) "Settings" else "Allow")
+            }
+        }
+        Text(why, style = MaterialTheme.typography.bodySmall, color = secondary)
+        if (permission == RequiredPermission.NOTIFICATION_ACCESS && !allowed) {
+            // Android 13+ greys the switch out for apps installed from an APK file.
+            Text(
+                "Switch greyed out? App info > ⋮ menu > Allow restricted settings.",
+                style = MaterialTheme.typography.bodySmall,
+                color = secondary,
+            )
         }
     }
 }
