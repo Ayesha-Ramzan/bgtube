@@ -1,6 +1,7 @@
 package com.bgtube.overlay
 
 import android.content.ComponentName
+import android.content.res.Configuration
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -21,15 +22,42 @@ class YouTubeListenerService : NotificationListenerService() {
         track(controllers.orEmpty())
     }
 
+    // Hosted here rather than in a foreground service: the system keeps this listener bound, so
+    // there is no background service start that Android could refuse.
+    private var bubble: BubbleController? = null
+
     override fun onListenerConnected() {
         val component = ComponentName(this, YouTubeListenerService::class.java)
         val mgr = getSystemService(MediaSessionManager::class.java) ?: return
         manager = mgr
-        mgr.addOnActiveSessionsChangedListener(sessionsListener, component)
-        track(mgr.getActiveSessions(component))
+        try {
+            mgr.addOnActiveSessionsChangedListener(sessionsListener, component)
+            track(mgr.getActiveSessions(component))
+        } catch (e: SecurityException) {
+            // Access revoked while connecting.
+            return
+        }
+        bubble?.stop()
+        bubble = BubbleController(this, OverlayWiring.playerLauncher, ::pauseYouTube).also { it.start() }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        bubble?.onScreenChanged()
+    }
+
+    private fun pauseYouTube() {
+        callbacks.keys
+            .firstOrNull {
+                it.packageName == YouTubePlaybackDetector.YOUTUBE_PACKAGE &&
+                    it.playbackState?.state == PlaybackState.STATE_PLAYING
+            }
+            ?.transportControls?.pause()
     }
 
     override fun onListenerDisconnected() {
+        bubble?.stop()
+        bubble = null
         manager?.removeOnActiveSessionsChangedListener(sessionsListener)
         manager = null
         untrackAll()
