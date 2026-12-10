@@ -3,24 +3,19 @@ package com.bgtube.player
 import java.net.URI
 import java.net.URLDecoder
 
-/** A validated reference to a single YouTube video. [startSeconds] comes from `t=` / `start=`. */
 data class VideoRef(val videoId: String, val startSeconds: Int = 0) {
     /** Canonical watch URL handed to the extractor, so it never sees user-supplied extras. */
     val canonicalUrl: String get() = "https://www.youtube.com/watch?v=$videoId"
 }
 
-/**
- * Pure-Kotlin link parser. Input is untrusted (clipboard, other apps): only https links on known
- * YouTube hosts with a well-formed 11-char video id are accepted; `list=` and other params are ignored.
- */
+/** Input is untrusted: only https links on YouTube hosts with a well-formed video id pass. */
 object YouTubeUrlParser {
     private const val MAX_INPUT_LENGTH = 2048
     private val ID = Regex("^[A-Za-z0-9_-]{11}$")
     private val YOUTUBE_HOSTS = setOf("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com")
-    private val SHORT_HOST = "youtu.be"
+    private const val SHORT_HOST = "youtu.be"
     private val ID_PATH_PREFIXES = setOf("shorts", "live", "embed", "v")
 
-    /** Returns null when [input] is not a single-video YouTube link. */
     fun parse(input: String): VideoRef? {
         val text = input.trim()
         if (text.isEmpty() || text.length > MAX_INPUT_LENGTH || text.any { it.isWhitespace() }) return null

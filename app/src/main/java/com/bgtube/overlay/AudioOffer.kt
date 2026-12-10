@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 
-/** Where the last "Play as audio" tap stands. */
 internal sealed interface OfferPhase {
     data object Idle : OfferPhase
     data class Working(val video: DetectedVideo) : OfferPhase

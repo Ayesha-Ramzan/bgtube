@@ -2,14 +2,12 @@ package com.bgtube.overlay
 
 import android.service.notification.NotificationListenerService
 
-/** What to do when one of BGTube's own notifications leaves the shade. */
 internal enum class RemovalAction {
     IGNORE,
 
     /** "Clear all": put it back. */
     REPOST,
 
-    /** The user swiped exactly this one. */
     SWIPED,
 }
 

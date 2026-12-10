@@ -5,11 +5,7 @@ import java.text.Normalizer
 /** One search result. [url] is never logged. */
 data class SearchCandidate(val title: String, val channel: String?, val url: String)
 
-/**
- * Pure choice of the video the YouTube app is playing. YouTube exposes no video id, so a result is
- * accepted only when title AND channel are the same and exactly one video fits; opening a wrong
- * video is worse than opening none.
- */
+/** Strict, because YouTube exposes no video id and a wrong video is worse than none. */
 object VideoMatcher {
 
     fun match(video: DetectedVideo, candidates: List<SearchCandidate>): SearchCandidate? {

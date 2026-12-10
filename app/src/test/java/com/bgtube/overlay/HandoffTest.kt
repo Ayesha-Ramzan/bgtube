@@ -2,12 +2,7 @@ package com.bgtube.overlay
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Test
-import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.downloader.Downloader
-import org.schabi.newpipe.extractor.downloader.Request
-import org.schabi.newpipe.extractor.downloader.Response
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 
@@ -45,19 +40,5 @@ class HandoffTest {
         } finally {
             release.countDown()
         }
-    }
-
-    @Test fun searchKeepsADownloaderThatIsAlreadySet() {
-        val existing = object : Downloader() {
-            override fun execute(request: Request): Response = throw IOException()
-        }
-        NewPipe.init(existing)
-        NewPipeVideoSearch.ensureInitialised()
-        assertSame(existing, NewPipe.getDownloader())
-    }
-
-    @Test(expected = IOException::class)
-    fun searchDownloaderRefusesPlainHttp() {
-        SearchDownloader().execute(Request.newBuilder().get("http://example.com").build())
     }
 }

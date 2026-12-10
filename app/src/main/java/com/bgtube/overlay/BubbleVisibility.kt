@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.mapLatest
 /** Short enough to feel immediate, long enough to ride out the buffering between two videos. */
 internal const val HIDE_DELAY_MS = 700L
 
-/** Detection in, "should the bubble be on screen" out. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun Flow<DetectedVideo?>.bubbleVisibility(canShow: () -> Boolean): Flow<Boolean> =
     mapLatest { video ->

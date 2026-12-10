@@ -1,9 +1,8 @@
 package com.bgtube.player
 
 /**
- * Stopping a service between `startForegroundService` and its `startForeground` crashes the app, and
- * a request can fail within that gap. The stop is held here until the service is in the foreground.
- * Main thread only.
+ * Android crashes the app if a service is stopped between `startForegroundService` and
+ * `startForeground`, so a stop in that gap is held. Main thread only.
  */
 class ForegroundStartGate {
     private var pending = false
@@ -18,12 +17,10 @@ class ForegroundStartGate {
         pending = false
     }
 
-    /** A later ordinary start overrides a held stop. */
     fun started() {
         stopWanted = false
     }
 
-    /** True when the service may be stopped now. */
     fun requestStop(): Boolean {
         if (pending) stopWanted = true
         return !pending

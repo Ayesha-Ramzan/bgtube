@@ -10,10 +10,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
-/**
- * Connects detection, the "Play as audio" notification and its tap. It needs notification access
- * only, not "draw over other apps". Main thread only.
- */
+/** Needs notification access only, not "draw over other apps". Main thread only. */
 internal class AudioOfferController(
     context: Context,
     launcher: PlayerLauncher,

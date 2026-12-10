@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import androidx.media3.common.Player
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 
@@ -36,17 +35,14 @@ class Playback private constructor(context: Context) {
             }
         }
 
-        /**
-         * A shared or picked file is only readable while the screen that received it exists. Handing
-         * the grant to the service keeps seeking working after Back closes that screen.
-         */
+        /** A file grant dies with the screen that got it; passing it on keeps seeking working. */
         private fun startReading(fileUri: String) {
             try {
                 context.startService(
                     intent.setData(Uri.parse(fileUri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
                 )
             } catch (e: SecurityException) {
-                // We hold no grant we may pass on; the controller reports an unreadable file itself.
+                // No grant to pass on; the controller reports an unreadable file itself.
                 context.startService(intent)
             }
         }
@@ -74,7 +70,6 @@ class Playback private constructor(context: Context) {
         /** Outlives [release]: it tracks the service, not the player. */
         val foregroundStart = ForegroundStartGate()
 
-        /** The existing instance, for callers that must not create a new player. */
         val current: Playback? get() = instance
 
         fun get(context: Context): Playback =

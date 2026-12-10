@@ -33,11 +33,6 @@ fun speedLabel(speed: Float): String = "${speed.toString().removeSuffix(".0")}x"
 
 fun qualityLabel(quality: Int?): String = if (quality == null) "Auto" else "${quality}p"
 
-/**
- * The video with its controls, the same in the page and in fullscreen. Media3's view brings
- * play/pause, the seek bar and the fullscreen button; 10 s back and forward, speed and lock sit on
- * top of it.
- */
 @OptIn(UnstableApi::class)
 @Composable
 fun VideoPane(
@@ -113,7 +108,6 @@ fun VideoPane(
             )
             OverlayButton("Unlock", Modifier.align(Alignment.TopEnd).padding(8.dp)) { onLock(false) }
         } else if (controlsVisible || speedMenuOpen || qualityMenuOpen) {
-            // Either side of Media3's play button.
             Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(112.dp)) {
                 OverlayButton("-10s") {
                     player.seekBack()

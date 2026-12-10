@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The little we do to YouTube's session. */
 internal interface YouTubeControls {
     fun reading(): SessionReading?
     fun pause()
@@ -14,12 +13,12 @@ internal interface YouTubeControls {
     fun resume(video: DetectedVideo)
 }
 
-/** [com.bgtube.PlayerLauncher.playAudio] without the Context, so tests need no Android. */
+/** [com.bgtube.PlayerLauncher.playAudio] without the Context. */
 internal fun interface AudioPlayer {
     fun play(link: suspend () -> String?, startPositionMs: () -> Long, onResult: (AudioResult) -> Unit)
 }
 
-/** What a "Play as audio" tap does. Main thread only. */
+/** Main thread only. */
 internal class AudioHandoff(
     private val resolve: suspend (DetectedVideo) -> HandoffResult,
     private val player: AudioPlayer,

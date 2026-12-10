@@ -9,7 +9,6 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** NewPipeExtractor's HTTP layer: https only, bounded time and bounded response size. */
 class OkHttpDownloader(
     private val client: OkHttpClient = defaultClient(),
     private val maxBodyBytes: Long = MAX_BODY_BYTES,

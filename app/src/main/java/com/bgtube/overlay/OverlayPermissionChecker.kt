@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 
-/** Thin Android glue around [OverlayPermissions]; decisions live in the pure classes. */
 object OverlayPermissionChecker {
 
     fun check(context: Context): OverlayPermissions {
@@ -21,7 +20,7 @@ object OverlayPermissionChecker {
         )
     }
 
-    /** Settings screen for the given permission. Start it with a NEW_TASK flag if not from an Activity. */
+    /** Needs NEW_TASK if started from outside an Activity. */
     fun settingsIntent(context: Context, permission: RequiredPermission): Intent = when (permission) {
         RequiredPermission.NOTIFICATION_ACCESS -> notificationAccessIntent(context)
         RequiredPermission.DRAW_OVER_APPS -> Intent(

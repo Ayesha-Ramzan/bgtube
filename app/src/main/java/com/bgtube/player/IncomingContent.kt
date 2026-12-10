@@ -1,6 +1,5 @@
 package com.bgtube.player
 
-/** What another app (or the overlay) asked BGTube to play. */
 sealed interface Incoming {
     data class Link(val url: String) : Incoming
 
@@ -8,10 +7,7 @@ sealed interface Incoming {
     data class File(val uri: String) : Incoming
 }
 
-/**
- * Decides what an incoming intent means. Takes plain strings so it runs in JVM tests; every one of
- * them is untrusted. Null means there is nothing to play (a normal launch).
- */
+/** Every argument is untrusted. Null means a normal launch. */
 fun incomingContent(
     action: String?,
     type: String?,
@@ -21,7 +17,6 @@ fun incomingContent(
     overlayUrl: String?,
 ): Incoming? = when {
     overlayUrl != null -> Incoming.Link(overlayUrl)
-    // The values of Intent.ACTION_VIEW and Intent.ACTION_SEND.
     action == "android.intent.action.VIEW" -> data?.let { Incoming.File(it) }
     action != "android.intent.action.SEND" -> null
     type?.startsWith("text/") == true -> Incoming.Link(linkIn(text.orEmpty()))

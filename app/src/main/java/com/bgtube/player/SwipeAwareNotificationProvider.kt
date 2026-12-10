@@ -13,9 +13,8 @@ import com.bgtube.EXTRA_ON_SWIPE
 import com.google.common.collect.ImmutableList
 
 /**
- * Media3's notification, with its "stop playback" delete intent set aside. Android fires that on
- * "Clear all" too, so the notification listener would repost a stopped player; it runs the intent
- * itself for a real swipe. Without notification access there is no listener, so nothing changes.
+ * Android fires the delete intent on "Clear all" too, so it is set aside for our notification
+ * listener to run on a real swipe. Without notification access nothing changes.
  */
 @OptIn(UnstableApi::class)
 internal class SwipeAwareNotificationProvider(private val context: Context) : MediaNotification.Provider {

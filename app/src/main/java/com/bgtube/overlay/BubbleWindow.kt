@@ -16,10 +16,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 
-/**
- * The floating icon and its short messages, as overlay windows. Main thread only. Every window call
- * is guarded: the user can revoke "draw over other apps" at any moment.
- */
+/** Window calls are guarded: overlay permission can be revoked at any moment. Main thread only. */
 internal class BubbleWindow(private val context: Context, private val onTap: () -> Unit) {
 
     private val windows = context.getSystemService(WindowManager::class.java)
@@ -49,7 +46,6 @@ internal class BubbleWindow(private val context: Context, private val onTap: () 
         bubble?.alpha = if (busy) 0.5f else 1f
     }
 
-    /** Re-applies the remembered spot, e.g. after a rotation. */
     fun reposition() {
         val view = bubble ?: return
         place()

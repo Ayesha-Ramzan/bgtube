@@ -12,41 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Never holds stream URLs: UI state ends up in debuggers and logs. */
-sealed interface PlayerStatus {
-    data object Idle : PlayerStatus
-    data object Loading : PlayerStatus
-    data class Ready(val title: String) : PlayerStatus
-    data class Failed(val error: PlaybackError) : PlayerStatus
-}
-
-data class PlayerState(
-    val link: String = "",
-    val status: PlayerStatus = PlayerStatus.Idle,
-    val mode: PlaybackMode = PlaybackMode.VIDEO,
-    val speed: Float = 1f,
-    /** What the loaded video offers, highest first. */
-    val qualities: List<Int> = emptyList(),
-    /** Null is Auto. Each new video starts there. */
-    val quality: Int? = null,
-)
-
-val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
-
-/** What keeps the process alive and shows the notification while something is loaded. */
-interface PlaybackHost {
-    /** [fileUri] is a local file the service must stay allowed to read after the screen is closed. */
-    fun start(fileUri: String? = null)
-
-    /** Start with no screen in front. False when Android refuses. */
-    fun startInForeground(): Boolean
-    fun stop()
-}
-
-/**
- * Playback state and decisions. It belongs to the process, not to a screen, so the video keeps
- * playing when the screen is gone. Main thread only.
- */
+/** Belongs to the process, not a screen, so playback outlives the screen. Main thread only. */
 class PlayerController(
     private val extractor: StreamExtractor,
     private val engine: PlaybackEngine,
@@ -79,7 +45,6 @@ class PlayerController(
 
     fun onLinkChange(link: String) = _state.update { it.copy(link = link.take(MAX_LINK_LENGTH)) }
 
-    /** A link handed in from outside the screen ([com.bgtube.PlayerLauncher]). */
     fun open(url: String) {
         onLinkChange(url)
         play()
@@ -100,8 +65,7 @@ class PlayerController(
         resolving = scope.launch {
             try {
                 val resolved = extractor.resolve(ref.canonicalUrl)
-                // Left while loading: wait for a tap on the notification instead of starting
-                // sound (and a foreground service) from the background.
+                // Left while loading: load paused rather than start sound from the background.
                 loadResolved(resolved, ref.startSeconds * 1000L, visible)
             } catch (e: CancellationException) {
                 throw e
@@ -112,7 +76,6 @@ class PlayerController(
         }
     }
 
-    /** A file picked or shared by the user: same player, one stream that holds sound and picture. */
     fun openFile(uri: String) {
         unload()
         if (!isContentUri(uri)) {
@@ -136,10 +99,7 @@ class PlayerController(
         }
     }
 
-    /**
-     * Audio mode with no screen. Unlike [play] it starts sound while hidden, because the user just
-     * asked for it from a notification. See [com.bgtube.PlayerLauncher.playAudio].
-     */
+    /** Unlike [play], starts sound while hidden: the user just asked from a notification. */
     fun playAudioInBackground(
         link: suspend () -> String?,
         startPositionMs: () -> Long,
@@ -174,7 +134,6 @@ class PlayerController(
     fun setMode(mode: PlaybackMode) {
         if (mode == _state.value.mode) return
         _state.update { it.copy(mode = mode) }
-        // Nothing loaded yet: the next load picks the mode up.
         val current = streams ?: return
         reload(current.at(_state.value.quality, mode))
     }
