@@ -1,9 +1,9 @@
 package com.bgtube.player
 
 import com.bgtube.AudioResult
-import com.bgtube.BackgroundAudio
 import com.bgtube.ResolvedStreams
 import com.bgtube.StreamExtractor
+import com.bgtube.VideoQuality
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +34,6 @@ class PlayerControllerTest {
         override var onReady: (() -> Unit)? = null
         override var positionMs = 0L
         override var playWhenReady = false
-        override var pausedByUser = false
         val loads = mutableListOf<Load>()
         var released = false
         override fun load(streams: ResolvedStreams, startPositionMs: Long, playWhenReady: Boolean, mode: PlaybackMode) {
@@ -42,6 +41,8 @@ class PlayerControllerTest {
             positionMs = startPositionMs
             this.playWhenReady = playWhenReady
         }
+        var appliedSpeed = 1f
+        override fun setSpeed(speed: Float) { appliedSpeed = speed }
         override fun stop() = Unit
         override fun release() { released = true }
     }
@@ -155,6 +156,55 @@ class PlayerControllerTest {
         assertEquals(Load(streams("one"), 50_000, true, PlaybackMode.VIDEO), engine.loads.last())
         assertEquals(PlayerStatus.Ready("one"), status)
         assertEquals(1, extractor.requests.size)
+    }
+
+    @Test
+    fun speedStaysAcrossAModeSwitchAndRejectsUnknownValues() {
+        controller.open(LINK)
+        resolve()
+
+        controller.setSpeed(1.5f)
+        controller.setMode(PlaybackMode.AUDIO)
+        controller.setSpeed(7f)
+
+        assertEquals(1.5f, controller.state.value.speed)
+        assertEquals(1.5f, engine.appliedSpeed)
+    }
+
+    @Test
+    fun pickingAQualityKeepsPositionAndPlayStateAndAudioModeStaysAudioOnly() {
+        val low = VideoQuality(360, "https://v/low", "https://v/low")
+        val video = streams("one").copy(qualities = listOf(low))
+        controller.open(LINK)
+        extractor.requests[0].second.complete(video)
+        engine.positionMs = 42_000
+        engine.playWhenReady = false
+
+        controller.setQuality(360)
+        val picked = video.copy(videoUrl = low.videoUrl, audioUrl = low.audioUrl)
+        assertEquals(Load(picked, 42_000, false, PlaybackMode.VIDEO), engine.loads.last())
+
+        controller.setMode(PlaybackMode.AUDIO)
+        assertEquals(Load(video, 42_000, false, PlaybackMode.AUDIO), engine.loads.last())
+
+        controller.setMode(PlaybackMode.VIDEO)
+        assertEquals(picked, engine.loads.last().streams)
+    }
+
+    @Test
+    fun anUnofferedQualityIsIgnoredAndANewVideoStartsAtAuto() {
+        val video = streams("one").copy(qualities = listOf(VideoQuality(360, "https://v/low", "https://a/one")))
+        controller.open(LINK)
+        extractor.requests[0].second.complete(video)
+
+        controller.setQuality(1080)
+        assertEquals(1, engine.loads.size)
+
+        controller.setQuality(360)
+        controller.play()
+
+        assertNull(controller.state.value.quality)
+        assertTrue(controller.state.value.qualities.isEmpty())
     }
 
     @Test
@@ -320,46 +370,6 @@ class PlayerControllerTest {
         controller.open(LINK)
 
         assertEquals(listOf(AudioResult.CANCELLED, AudioResult.CANCELLED), results)
-    }
-
-    @Test
-    fun backgroundAudioReportsPositionAndPauseAndCanBeStopped() {
-        playInBackground()
-        resolve()
-        engine.onReady!!.invoke()
-        engine.positionMs = 42_000
-        engine.pausedByUser = true
-
-        assertEquals(BackgroundAudio(42_000, pausedByUser = true), controller.backgroundAudio())
-
-        controller.stopBackgroundAudio()
-
-        assertNull(controller.backgroundAudio())
-        assertEquals(PlayerStatus.Idle, status)
-        assertEquals(false, host.running)
-    }
-
-    @Test
-    fun stoppingBackgroundAudioNeverStopsWhatTheUserChoseSince() {
-        playInBackground()
-        resolve()
-        controller.open(LINK)
-
-        assertNull(controller.backgroundAudio())
-        controller.stopBackgroundAudio()
-
-        assertEquals(PlayerStatus.Loading, status)
-        assertTrue(host.running)
-    }
-
-    @Test
-    fun aFailedBackgroundRequestLeavesNoBackgroundAudio() {
-        playInBackground(link = null)
-        assertNull(controller.backgroundAudio())
-
-        host.allowsForeground = false
-        playInBackground()
-        assertNull(controller.backgroundAudio())
     }
 
     private companion object {

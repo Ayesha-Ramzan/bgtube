@@ -14,23 +14,19 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.bgtube.overlay.AutoPlaySetting
 import com.bgtube.overlay.OverlayPermissionChecker
+import com.bgtube.overlay.OverlayPermissions
 import com.bgtube.overlay.RequiredPermission
-import com.bgtube.overlay.UsageAccess
 import com.bgtube.player.BgTubePlayerLauncher
 import com.bgtube.player.Playback
 import com.bgtube.ui.PlayerScreen
 
 class MainActivity : ComponentActivity() {
     private lateinit var playback: Playback
-    private var missingPermissions by mutableStateOf(emptyList<RequiredPermission>())
-
-    private var usageAccess by mutableStateOf(false)
+    private var permissions by mutableStateOf(OverlayPermissions(false, false))
 
     // Refusing only hides the notification; playback works either way, so the result is unused.
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -40,17 +36,7 @@ class MainActivity : ComponentActivity() {
         playback = Playback.get(this)
         setContent {
             MaterialTheme(if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                val autoPlay by AutoPlaySetting.enabled(this).collectAsState()
-                PlayerScreen(
-                    playback.controller,
-                    playback.player,
-                    missingPermissions,
-                    ::openSettings,
-                    autoPlay,
-                    { AutoPlaySetting.set(this, it) },
-                    usageAccess,
-                    { openSettingsScreen(UsageAccess.settingsIntent()) },
-                )
+                PlayerScreen(playback.controller, playback.player, permissions, ::openSettings)
             }
         }
         // Not on recreation: rotating the phone must not restart the video.
@@ -73,8 +59,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // Re-read here: the user comes back from the settings screens through onResume.
-        missingPermissions = OverlayPermissionChecker.check(this).missing
-        usageAccess = UsageAccess.isGranted(this)
+        permissions = OverlayPermissionChecker.check(this)
     }
 
     override fun onStop() {
@@ -96,12 +81,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun openSettings(permission: RequiredPermission) =
-        openSettingsScreen(OverlayPermissionChecker.settingsIntent(this, permission))
-
-    private fun openSettingsScreen(intent: Intent) {
+    private fun openSettings(permission: RequiredPermission) {
         try {
-            startActivity(intent)
+            startActivity(OverlayPermissionChecker.settingsIntent(this, permission))
         } catch (e: ActivityNotFoundException) {
             // Some vendor builds drop a settings page; the main settings screen still leads there.
             startActivity(Intent(Settings.ACTION_SETTINGS))

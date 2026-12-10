@@ -11,9 +11,8 @@ interface PlayerLauncher {
     fun open(context: Context, url: String)
 
     /**
-     * Plays a video as audio without opening a screen. Call on the main thread. Android 12+ only lets
-     * the playback service start from the background directly after a user action or in a few exempt
-     * cases (such as drawing over other apps); when it refuses, the result is [AudioResult.FAILED].
+     * Plays a video as audio without opening a screen. Call on the main thread, directly from a user
+     * action: only then may Android start the playback service from the background.
      *
      * [link] runs once that service is on its way, so a slow search cannot lose the permission to
      * start it; null means there is nothing to play. [startPositionMs] is asked just before loading.
@@ -25,19 +24,13 @@ interface PlayerLauncher {
         startPositionMs: () -> Long,
         onResult: (AudioResult) -> Unit,
     )
-
-    /** What the latest [playAudio] is doing now; null once it failed, was stopped or was replaced. */
-    fun backgroundAudio(): BackgroundAudio?
-
-    /** Stops it. Does nothing when [backgroundAudio] is null, so nothing else is ever stopped. */
-    fun stopBackgroundAudio()
 }
 
-data class BackgroundAudio(
-    val positionMs: Long,
-    /** Paused on purpose, not just by another app taking the audio focus. */
-    val pausedByUser: Boolean,
-)
+/**
+ * Notification extra holding the PendingIntent to run when the user swipes that notification away.
+ * Used instead of `deleteIntent`, which Android also fires for "Clear all".
+ */
+const val EXTRA_ON_SWIPE = "com.bgtube.ON_SWIPE"
 
 enum class AudioResult {
     /** The audio is loaded and playing. */

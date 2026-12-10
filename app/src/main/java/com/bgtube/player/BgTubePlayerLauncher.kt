@@ -13,6 +13,11 @@ import com.bgtube.PlayerLauncher
 object BgTubePlayerLauncher : PlayerLauncher {
     const val EXTRA_URL = "com.bgtube.player.URL"
 
+    // App.onCreate touches this object first, before the overlay can search.
+    init {
+        NewPipeSource.init()
+    }
+
     override fun open(context: Context, url: String) {
         context.startActivity(
             Intent(context, MainActivity::class.java)
@@ -32,11 +37,4 @@ object BgTubePlayerLauncher : PlayerLauncher {
         startPositionMs: () -> Long,
         onResult: (AudioResult) -> Unit,
     ) = Playback.get(context).controller.playAudioInBackground(link, startPositionMs, onResult)
-
-    // current, not get: asking must not create a player.
-    override fun backgroundAudio() = Playback.current?.controller?.backgroundAudio()
-
-    override fun stopBackgroundAudio() {
-        Playback.current?.controller?.stopBackgroundAudio()
-    }
 }

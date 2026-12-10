@@ -14,7 +14,6 @@ class AudioHandoffTest {
         override fun reading() = reading
         override fun pause() { pauses++ }
         override fun resume(video: DetectedVideo) { resumes++ }
-        override fun resumeAt(video: DetectedVideo, positionMs: Long) = Unit
     }
 
     private class FakePlayer : AudioPlayer {

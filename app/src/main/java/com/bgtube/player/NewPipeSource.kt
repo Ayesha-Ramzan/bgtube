@@ -12,13 +12,19 @@ import org.schabi.newpipe.extractor.stream.StreamType
 object NewPipeSource {
     private val initialised by lazy { NewPipe.init(OkHttpDownloader()) }
 
+    /**
+     * NewPipe's downloader is process-global. Installing ours at process start makes the overlay's
+     * search and our resolving share one client, so a hand-off reuses the open connection.
+     */
+    fun init() = initialised
+
     /** Blocking; call off the main thread. */
     fun fetch(canonicalUrl: String): StreamCandidates {
-        initialised
+        init()
         val info = StreamInfo.getInfo(ServiceList.YouTube, canonicalUrl)
         val video = (info.videoOnlyStreams + info.videoStreams)
             .filter { it.isPlainUrl() }
-            .map { VideoCandidate(it.content, it.height, it.codec, muxed = !it.isVideoOnly) }
+            .map { VideoCandidate(it.content, qualityOf(it.getResolution(), it.width, it.height), it.codec, muxed = !it.isVideoOnly()) }
         val audio = info.audioStreams
             .filter { it.isPlainUrl() }
             .map {

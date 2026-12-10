@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -17,7 +18,6 @@ internal class AudioOfferController(
     context: Context,
     launcher: PlayerLauncher,
     youTube: YouTubeControls,
-    private val onHandoff: () -> Unit,
     handoff: Handoff = Handoff(NewPipeVideoSearch()),
 ) {
     private val scope: CoroutineScope = MainScope()
@@ -31,20 +31,20 @@ internal class AudioOfferController(
 
     /** Kept through the hide delay, like the bubble's. */
     private var lastSeen: DetectedVideo? = null
+    private val swiped = MutableStateFlow<DetectedVideo?>(null)
 
     fun start() {
-        PlayAudioReceiver.onTap = {
-            lastSeen?.let {
-                onHandoff()
-                audio.tap(it)
-            }
-        }
+        PlayAudioReceiver.onTap = { lastSeen?.let(audio::tap) }
         scope.launch(Dispatchers.Main.immediate) {
             YouTubePlaybackState.detected.collect { video -> if (video != null) lastSeen = video }
         }
         scope.launch(Dispatchers.Main.immediate) {
-            offerNotifications(YouTubePlaybackState.detected, audio.phase).collect(notification::show)
+            offerNotifications(YouTubePlaybackState.detected, audio.phase, swiped).collect(notification::show)
         }
+    }
+
+    fun onSwiped() {
+        swiped.value = lastSeen
     }
 
     fun stop() {

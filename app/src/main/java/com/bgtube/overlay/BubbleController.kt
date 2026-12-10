@@ -14,7 +14,6 @@ internal class BubbleController(
     private val context: Context,
     private val launcher: PlayerLauncher,
     private val pauseYouTube: () -> Unit,
-    private val onHandoff: () -> Unit,
     private val handoff: Handoff = Handoff(NewPipeVideoSearch()),
 ) {
     private val scope: CoroutineScope = MainScope()
@@ -56,7 +55,6 @@ internal class BubbleController(
     }
 
     private fun open(url: String) {
-        onHandoff()
         try {
             // Allowed from the background because we hold "draw over other apps".
             launcher.open(context, url)

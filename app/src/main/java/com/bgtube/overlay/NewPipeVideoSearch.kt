@@ -24,9 +24,9 @@ class NewPipeVideoSearch : VideoSearch {
         private const val MAX_RESULTS = 20
 
         /**
-         * NewPipe's downloader is process-global and the player initialises it too. We only fill an
-         * empty slot; if the player runs later it replaces ours with its own, which has the same
-         * guarantees (https only, bounded), so either order is safe.
+         * NewPipe's downloader is process-global. The player installs its own at process start, so
+         * the search shares its client; ours only fills an empty slot and has the same guarantees
+         * (https only, bounded).
          */
         @Synchronized
         fun ensureInitialised() {

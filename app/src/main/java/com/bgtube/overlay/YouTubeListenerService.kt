@@ -1,5 +1,8 @@
 package com.bgtube.overlay
 
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.res.Configuration
 import android.media.MediaMetadata
@@ -7,13 +10,20 @@ import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.DefaultMediaNotificationProvider
+import com.bgtube.EXTRA_ON_SWIPE
 
 /**
  * Exists so the system grants us [MediaSessionManager.getActiveSessions] (it requires an enabled
- * notification listener). We never override the notification callbacks: no notification is read.
+ * notification listener). No other app's notification is read: the removal callback returns at once
+ * unless the notification is BGTube's own.
  * Only package, playback state (with position) and title/artist of sessions are copied, and never
  * logged.
  */
+@OptIn(UnstableApi::class) // Only for the id of Media3's notification.
 class YouTubeListenerService : NotificationListenerService() {
 
     private var manager: MediaSessionManager? = null
@@ -27,7 +37,6 @@ class YouTubeListenerService : NotificationListenerService() {
     // there is no background service start that Android could refuse.
     private var bubble: BubbleController? = null
     private var audioOffer: AudioOfferController? = null
-    private var autoPlay: AutoPlayController? = null
 
     private val youTube = object : YouTubeControls {
         override fun reading(): SessionReading? {
@@ -55,13 +64,6 @@ class YouTubeListenerService : NotificationListenerService() {
                 controller.transportControls.play()
             }
         }
-
-        override fun resumeAt(video: DetectedVideo, positionMs: Long) {
-            val controller = youTubeSession() ?: return
-            if (reading()?.video != video) return
-            controller.transportControls.seekTo(positionMs)
-            controller.transportControls.play()
-        }
     }
 
     override fun onListenerConnected() {
@@ -75,15 +77,36 @@ class YouTubeListenerService : NotificationListenerService() {
             // Access revoked while connecting.
             return
         }
-        autoPlay?.stop()
-        val auto = AutoPlayController(this, OverlayWiring.playerLauncher, youTube).also { it.start() }
-        autoPlay = auto
         bubble?.stop()
-        bubble = BubbleController(this, OverlayWiring.playerLauncher, ::pauseYouTube, auto::onManualHandoff)
-            .also { it.start() }
+        bubble = BubbleController(this, OverlayWiring.playerLauncher, ::pauseYouTube).also { it.start() }
         audioOffer?.stop()
-        audioOffer = AudioOfferController(this, OverlayWiring.playerLauncher, youTube, auto::onManualHandoff)
-            .also { it.start() }
+        audioOffer = AudioOfferController(this, OverlayWiring.playerLauncher, youTube).also { it.start() }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
+        if (sbn.packageName != packageName) return
+        val isOffer = sbn.id == AudioOfferNotification.ID
+        // The system's group summaries also carry our package; only our two notifications count.
+        if (!isOffer && sbn.id != DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID) return
+        when (removalAction(reason)) {
+            RemovalAction.IGNORE -> Unit
+            RemovalAction.REPOST -> try {
+                getSystemService(NotificationManager::class.java).notify(sbn.tag, sbn.id, sbn.notification)
+            } catch (e: SecurityException) {
+                // Some vendor builds throw when notifications are not allowed.
+            }
+            RemovalAction.SWIPED -> if (isOffer) audioOffer?.onSwiped() else runSwipeIntent(sbn.notification)
+        }
+    }
+
+    private fun runSwipeIntent(notification: Notification) {
+        @Suppress("DEPRECATION") // The typed getter is API 33.
+        val intent = notification.extras.getParcelable<PendingIntent>(EXTRA_ON_SWIPE) ?: return
+        try {
+            intent.send()
+        } catch (e: PendingIntent.CanceledException) {
+            // The player is already gone.
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -109,8 +132,6 @@ class YouTubeListenerService : NotificationListenerService() {
         bubble = null
         audioOffer?.stop()
         audioOffer = null
-        autoPlay?.stop()
-        autoPlay = null
         manager?.removeOnActiveSessionsChangedListener(sessionsListener)
         manager = null
         untrackAll()

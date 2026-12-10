@@ -1,7 +1,6 @@
 package com.bgtube.player
 
 import com.bgtube.AudioResult
-import com.bgtube.BackgroundAudio
 import com.bgtube.ResolvedStreams
 import com.bgtube.StreamExtractor
 import kotlinx.coroutines.CancellationException
@@ -25,7 +24,14 @@ data class PlayerState(
     val link: String = "",
     val status: PlayerStatus = PlayerStatus.Idle,
     val mode: PlaybackMode = PlaybackMode.VIDEO,
+    val speed: Float = 1f,
+    /** What the loaded video offers, highest first. */
+    val qualities: List<Int> = emptyList(),
+    /** Null is Auto. Each new video starts there. */
+    val quality: Int? = null,
 )
+
+val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
 /** What keeps the process alive and shows the notification while something is loaded. */
 interface PlaybackHost {
@@ -53,9 +59,6 @@ class PlayerController(
     private var streams: ResolvedStreams? = null
     private var visible = true
     private var audioRequest: ((AudioResult) -> Unit)? = null
-
-    /** What is loading or loaded came from [playAudioInBackground]. */
-    private var fromBackground = false
 
     /** A background request is still loading; the service must stay in the foreground meanwhile. */
     val isStartingAudio: Boolean get() = audioRequest != null
@@ -93,11 +96,9 @@ class PlayerController(
         resolving = scope.launch {
             try {
                 val resolved = extractor.resolve(ref.canonicalUrl)
-                streams = resolved
                 // Left while loading: wait for a tap on the notification instead of starting
                 // sound (and a foreground service) from the background.
-                engine.load(resolved, ref.startSeconds * 1000L, visible, _state.value.mode)
-                setStatus(PlayerStatus.Ready(resolved.title))
+                loadResolved(resolved, ref.startSeconds * 1000L, visible)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -119,7 +120,6 @@ class PlayerController(
         unload()
         _state.update { it.copy(status = PlayerStatus.Loading, mode = PlaybackMode.AUDIO) }
         audioRequest = onResult
-        fromBackground = true
         // Before searching: the tap only permits a service start for a few seconds.
         if (!host.startInForeground()) {
             endAudio(PlayerStatus.Idle)
@@ -134,9 +134,7 @@ class PlayerController(
                 }
                 onLinkChange(ref.canonicalUrl)
                 val resolved = extractor.resolve(ref.canonicalUrl)
-                streams = resolved
-                engine.load(resolved, startPositionMs(), true, _state.value.mode)
-                setStatus(PlayerStatus.Ready(resolved.title))
+                loadResolved(resolved, startPositionMs(), true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -145,19 +143,39 @@ class PlayerController(
         }
     }
 
-    fun backgroundAudio(): BackgroundAudio? =
-        if (fromBackground) BackgroundAudio(engine.positionMs, engine.pausedByUser) else null
-
-    fun stopBackgroundAudio() {
-        if (fromBackground) stop()
-    }
-
     fun setMode(mode: PlaybackMode) {
         if (mode == _state.value.mode) return
         _state.update { it.copy(mode = mode) }
         // Nothing loaded yet: the next load picks the mode up.
         val current = streams ?: return
-        engine.load(current, engine.positionMs, engine.playWhenReady, mode)
+        reload(current.at(_state.value.quality, mode))
+    }
+
+    /** Null is Auto. Position and play state are kept. */
+    fun setQuality(quality: Int?) {
+        val before = _state.value
+        if (quality != null && quality !in before.qualities) return
+        _state.update { it.copy(quality = quality) }
+        val current = streams ?: return
+        val next = current.at(quality, before.mode)
+        // The same streams (audio mode, or Auto already is this one) would only rebuffer.
+        if (next != current.at(before.quality, before.mode)) reload(next)
+    }
+
+    private fun reload(next: ResolvedStreams) =
+        engine.load(next, engine.positionMs, engine.playWhenReady, _state.value.mode)
+
+    private fun loadResolved(resolved: ResolvedStreams, startPositionMs: Long, playWhenReady: Boolean) {
+        streams = resolved
+        _state.update { it.copy(qualities = resolved.qualities.map { choice -> choice.height }) }
+        engine.load(resolved, startPositionMs, playWhenReady, _state.value.mode)
+        setStatus(PlayerStatus.Ready(resolved.title))
+    }
+
+    fun setSpeed(speed: Float) {
+        if (speed !in PLAYBACK_SPEEDS) return
+        _state.update { it.copy(speed = speed) }
+        engine.setSpeed(speed)
     }
 
     fun stop() {
@@ -179,7 +197,6 @@ class PlayerController(
 
     /** The app was swiped away. This controller is not usable afterwards. */
     fun close() {
-        fromBackground = false
         resolving?.cancel()
         streams = null
         engine.onError = null
@@ -189,15 +206,14 @@ class PlayerController(
     }
 
     private fun unload() {
-        fromBackground = false
         resolving?.cancel()
         streams = null
+        _state.update { it.copy(qualities = emptyList(), quality = null) }
         engine.stop()
         answerAudio(AudioResult.CANCELLED)
     }
 
     private fun endAudio(status: PlayerStatus) {
-        fromBackground = false
         setStatus(status)
         host.stop()
         answerAudio(AudioResult.FAILED)

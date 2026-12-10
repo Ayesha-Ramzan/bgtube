@@ -19,6 +19,12 @@ class AudioOfferTest {
     }
 
     @Test
+    fun aSwipedOfferStaysAwayUntilAnotherVideo() {
+        assertEquals(OfferNotification.Hidden, offerNotification(video, OfferPhase.Idle, swiped = video))
+        assertEquals(OfferNotification.Offer("Next"), offerNotification(other, OfferPhase.Idle, swiped = video))
+    }
+
+    @Test
     fun loadingStaysUpWhenYouTubeLosesAudioFocus() {
         assertEquals(OfferNotification.Working("Title"), offerNotification(null, OfferPhase.Working(video)))
     }

@@ -12,9 +12,6 @@ internal interface YouTubeControls {
 
     /** Plays again only if YouTube is still paused on [video]. */
     fun resume(video: DetectedVideo)
-
-    /** Seeks and plays, only if YouTube is still on [video]. */
-    fun resumeAt(video: DetectedVideo, positionMs: Long)
 }
 
 /** [com.bgtube.PlayerLauncher.playAudio] without the Context, so tests need no Android. */

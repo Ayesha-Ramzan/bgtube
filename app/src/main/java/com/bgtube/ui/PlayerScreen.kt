@@ -1,6 +1,6 @@
 package com.bgtube.ui
 
-import androidx.annotation.OptIn
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,20 +18,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.PlayerView
+import com.bgtube.overlay.OverlayPermissions
 import com.bgtube.overlay.RequiredPermission
 import com.bgtube.player.PlaybackError
 import com.bgtube.player.PlaybackMode
@@ -42,45 +43,68 @@ import com.bgtube.player.PlayerStatus
 fun PlayerScreen(
     controller: PlayerController,
     player: Player,
-    missingPermissions: List<RequiredPermission>,
+    permissions: OverlayPermissions,
     onGrant: (RequiredPermission) -> Unit,
-    autoPlay: Boolean,
-    onAutoPlayChange: (Boolean) -> Unit,
-    usageAccessGranted: Boolean,
-    onGrantUsageAccess: () -> Unit,
 ) {
     val state by controller.state.collectAsState()
     val clipboard = LocalClipboardManager.current
+    // Outside the branches below, so the page is where it was after leaving fullscreen.
+    val scroll = rememberScrollState()
 
-    Surface(Modifier.fillMaxSize()) {
+    var fullscreenRequested by rememberSaveable { mutableStateOf(false) }
+    val available = canFullscreen(state.status, state.mode)
+    val fullscreen = fullscreenRequested && available
+    // Otherwise the next video would jump into fullscreen on its own.
+    LaunchedEffect(available) { if (!available) fullscreenRequested = false }
+    BackHandler(enabled = fullscreen) { fullscreenRequested = false }
+    if (fullscreen) FullscreenWindow()
+
+    var lockRequested by rememberSaveable { mutableStateOf(false) }
+    val loaded = state.status is PlayerStatus.Ready
+    val locked = lockRequested && loaded
+    LaunchedEffect(loaded) { if (!loaded) lockRequested = false }
+    // Declared after the fullscreen handler, so it wins: back does nothing while locked.
+    BackHandler(enabled = locked) {}
+
+    Surface(
+        Modifier.fillMaxSize(),
+        color = if (fullscreen) Color.Black else MaterialTheme.colorScheme.surface,
+    ) {
+        // The video keeps its place in this column in both layouts: a new view would drop frames.
         Column(
-            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            if (fullscreen) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier.safeDrawingPadding().verticalScroll(scroll).padding(16.dp)
+            },
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedTextField(
-                value = state.link,
-                onValueChange = controller::onLinkChange,
-                label = { Text("YouTube link") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = {
-                    clipboard.getText()?.let { controller.onLinkChange(it.text.trim()) }
-                }) { Text("Paste") }
-                TextButton(onClick = { controller.onLinkChange("") }) { Text("Clear") }
-                Button(onClick = controller::play, enabled = state.link.isNotBlank()) { Text("Play") }
-                if (state.status == PlayerStatus.Loading || state.status is PlayerStatus.Ready) {
-                    TextButton(onClick = controller::stop) { Text("Stop") }
+            if (!fullscreen) {
+                OutlinedTextField(
+                    value = state.link,
+                    onValueChange = controller::onLinkChange,
+                    label = { Text("YouTube link") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        clipboard.getText()?.let { controller.onLinkChange(it.text.trim()) }
+                    }) { Text("Paste") }
+                    TextButton(onClick = { controller.onLinkChange("") }) { Text("Clear") }
+                    Button(onClick = controller::play, enabled = state.link.isNotBlank()) { Text("Play") }
+                    if (state.status == PlayerStatus.Loading || state.status is PlayerStatus.Ready) {
+                        TextButton(onClick = controller::stop) { Text("Stop") }
+                    }
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlaybackMode.entries.forEach { mode ->
-                    FilterChip(
-                        selected = state.mode == mode,
-                        onClick = { controller.setMode(mode) },
-                        label = { Text(if (mode == PlaybackMode.VIDEO) "Video" else "Audio only") },
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlaybackMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = state.mode == mode,
+                            onClick = { controller.setMode(mode) },
+                            label = { Text(if (mode == PlaybackMode.VIDEO) "Video" else "Audio only") },
+                        )
+                    }
                 }
             }
             when (val status = state.status) {
@@ -88,52 +112,47 @@ fun PlayerScreen(
                 PlayerStatus.Loading -> CircularProgressIndicator()
                 is PlayerStatus.Failed -> Text(status.error.message(), color = MaterialTheme.colorScheme.error)
                 is PlayerStatus.Ready -> {
-                    VideoSurface(player, audioOnly = state.mode == PlaybackMode.AUDIO)
-                    Text(status.title, style = MaterialTheme.typography.titleMedium)
+                    VideoPane(
+                        player,
+                        audioOnly = state.mode == PlaybackMode.AUDIO,
+                        fullscreen = fullscreen,
+                        onFullscreen = { fullscreenRequested = it },
+                        locked = locked,
+                        onLock = { lockRequested = it },
+                        speed = state.speed,
+                        onSpeed = controller::setSpeed,
+                        qualities = state.qualities,
+                        quality = state.quality,
+                        onQuality = controller::setQuality,
+                        modifier = if (fullscreen) {
+                            Modifier.fillMaxSize()
+                        } else {
+                            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                        },
+                    )
+                    if (!fullscreen) Text(status.title, style = MaterialTheme.typography.titleMedium)
                 }
             }
-            AutoPlaySwitch(autoPlay, onAutoPlayChange, usageAccessGranted, onGrantUsageAccess)
-            if (missingPermissions.isNotEmpty()) PermissionList(missingPermissions, onGrant)
+            if (!fullscreen) PermissionList(permissions, onGrant)
         }
     }
 }
 
 @Composable
-private fun AutoPlaySwitch(
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
-    usageAccessGranted: Boolean,
-    onGrantUsageAccess: () -> Unit,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Auto background play", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-    Text(
-        "When you leave YouTube while a video plays, BGTube continues it as audio, and hands it " +
-            "back when you return. While this is on, the title and channel of what you watch are " +
-            "searched on YouTube. Needs notification access and Usage access (to see when you leave " +
-            "YouTube). Android 12 and newer may also need display over other apps.",
-        style = MaterialTheme.typography.bodySmall,
-    )
-    if (!usageAccessGranted) {
-        if (checked) {
-            Text(
-                "Not working yet: Usage access is missing.",
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        OutlinedButton(onClick = onGrantUsageAccess) { Text("Allow Usage access") }
-    }
-}
-
-@Composable
-private fun PermissionList(missing: List<RequiredPermission>, onGrant: (RequiredPermission) -> Unit) {
+private fun PermissionList(permissions: OverlayPermissions, onGrant: (RequiredPermission) -> Unit) {
     Text("For the floating icon on YouTube", style = MaterialTheme.typography.titleSmall)
-    missing.forEach { permission ->
+    RequiredPermission.entries.forEach { permission ->
+        val allowed = permission !in permissions.missing
+        val name = when (permission) {
+            RequiredPermission.NOTIFICATION_ACCESS -> "Notification access"
+            RequiredPermission.DRAW_OVER_APPS -> "Display over other apps"
+        }
+        Text(
+            "$name: ${if (allowed) "Allowed" else "Not allowed"}",
+            color = if (allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        )
         Text(permission.why, style = MaterialTheme.typography.bodySmall)
-        if (permission == RequiredPermission.NOTIFICATION_ACCESS) {
+        if (permission == RequiredPermission.NOTIFICATION_ACCESS && !allowed) {
             // Android 13+ greys the switch out for apps installed from an APK file.
             Text(
                 "If the switch is greyed out: App info > menu (three dots) > Allow restricted settings.",
@@ -141,41 +160,10 @@ private fun PermissionList(missing: List<RequiredPermission>, onGrant: (Required
             )
         }
         OutlinedButton(onClick = { onGrant(permission) }) {
-            Text(
-                when (permission) {
-                    RequiredPermission.NOTIFICATION_ACCESS -> "Allow notification access"
-                    RequiredPermission.DRAW_OVER_APPS -> "Allow display over other apps"
-                },
-            )
+            Text(if (allowed) "Open settings" else "Allow ${name.lowercase()}")
         }
     }
 }
-
-/** Media3's view brings the play/pause and seek controls. */
-@OptIn(UnstableApi::class)
-@Composable
-private fun VideoSurface(player: Player, audioOnly: Boolean) {
-    AndroidView(
-        factory = { context ->
-            PlayerView(context).apply {
-                this.player = player
-                setShowNextButton(false)
-                setShowPreviousButton(false)
-            }
-        },
-        update = { view ->
-            // Without a picture there is nothing to keep the screen on or hide the controls for.
-            view.keepScreenOn = !audioOnly
-            view.controllerHideOnTouch = !audioOnly
-            view.controllerShowTimeoutMs = if (audioOnly) 0 else CONTROLS_TIMEOUT_MS
-            if (audioOnly) view.showController()
-        },
-        onRelease = { it.player = null },
-        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-    )
-}
-
-private const val CONTROLS_TIMEOUT_MS = 5_000
 
 private fun PlaybackError.message(): String = when (this) {
     PlaybackError.INVALID_LINK -> "That is not a YouTube video link."

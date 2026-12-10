@@ -65,8 +65,8 @@ internal class AudioOfferNotification(private val context: Context) {
         }
     }
 
-    private companion object {
-        const val CHANNEL = "play_as_audio"
+    companion object {
+        private const val CHANNEL = "play_as_audio"
         // Clear of Media3's playback notification id (1001).
         const val ID = 2001
     }

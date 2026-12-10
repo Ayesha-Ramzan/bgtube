@@ -10,6 +10,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -33,8 +34,6 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
 
     override val positionMs: Long get() = exo.currentPosition
     override val playWhenReady: Boolean get() = exo.playWhenReady
-    override var pausedByUser = false
-        private set
 
     init {
         // Media3 error stack traces can include the stream URL.
@@ -47,22 +46,27 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
                     .build(),
                 /* handleAudioFocus = */ true,
             )
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(
+                        DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                        DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+                        // Start after 1 s of media instead of 2.5 s. The wait after a stall stays
+                        // at the default, so a slow network does not stutter more often.
+                        START_BUFFER_MS,
+                        DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                    )
+                    .build(),
+            )
             .setHandleAudioBecomingNoisy(true)
+            .setSeekBackIncrementMs(SEEK_STEP_MS)
+            .setSeekForwardIncrementMs(SEEK_STEP_MS)
             // Keeps CPU and Wi-Fi awake while playing with the screen off.
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exo.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) onReady?.invoke()
-            }
-
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                // A focus loss while already paused must not undo the user's pause.
-                if (playWhenReady) {
-                    pausedByUser = false
-                } else if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
-                    pausedByUser = true
-                }
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -80,8 +84,6 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
         val videoUrl = streams.separateVideoUrl(mode)
         // The merged source reports the first child's metadata, so both carry the title.
         val media = if (videoUrl == null) audio else MergingMediaSource(source(videoUrl, streams.title), audio)
-        // A reload for a mode switch keeps the user's pause; a load that plays ends it.
-        if (playWhenReady) pausedByUser = false
         exo.setMediaSource(media, startPositionMs)
         exo.playWhenReady = playWhenReady
         exo.prepare()
@@ -95,12 +97,17 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
             .build(),
     )
 
+    override fun setSpeed(speed: Float) = exo.setPlaybackSpeed(speed)
+
     override fun stop() {
-        // The next load starts afresh.
-        pausedByUser = false
         exo.stop()
         exo.clearMediaItems()
     }
 
     override fun release() = exo.release()
+
+    private companion object {
+        const val START_BUFFER_MS = 1_000
+        const val SEEK_STEP_MS = 10_000L
+    }
 }
