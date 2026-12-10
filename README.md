@@ -4,6 +4,8 @@ A background player for Android. Play YouTube links and your own video or music 
 
 Early test build (0.1.0) · Android 8.0 or newer · Not affiliated with YouTube or Google.
 
+**Download:** https://bgtube.vercel.app
+
 ## Features
 
 - **Background playback** with notification and lock screen controls
