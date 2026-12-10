@@ -14,7 +14,7 @@ data class VideoQuality(val height: Int, val videoUrl: String, val audioUrl: Str
 
 /**
  * Extractor boundary so unit tests never touch the network. The NewPipeExtractor-backed
- * implementation lives in player/ (M1).
+ * implementation lives in player/.
  */
 interface StreamExtractor {
     suspend fun resolve(url: String): ResolvedStreams
