@@ -50,9 +50,11 @@ class PlayerControllerTest {
     private class FakeHost : PlaybackHost {
         var running = false
         var starts = 0
-        override fun start() {
+        var grantedFile: String? = null
+        override fun start(fileUri: String?) {
             running = true
             starts++
+            grantedFile = fileUri
         }
         var allowsForeground = true
         var foregroundStarts = 0
@@ -65,10 +67,17 @@ class PlayerControllerTest {
         override fun stop() { running = false }
     }
 
+    private class FakeFiles : LocalFiles {
+        var readable = true
+        override suspend fun title(uri: String): String =
+            if (readable) "clip.mp4" else throw SecurityException()
+    }
+
+    private val files = FakeFiles()
     private val extractor = FakeExtractor()
     private val engine = FakeEngine()
     private val host = FakeHost()
-    private val controller = PlayerController(extractor, engine, host, CoroutineScope(Dispatchers.Unconfined))
+    private val controller = PlayerController(extractor, engine, host, CoroutineScope(Dispatchers.Unconfined), files)
 
     private val status get() = controller.state.value.status
     private fun streams(title: String) = ResolvedStreams(title, "https://v/$title", "https://a/$title")
@@ -372,7 +381,57 @@ class PlayerControllerTest {
         assertEquals(listOf(AudioResult.CANCELLED, AudioResult.CANCELLED), results)
     }
 
+    @Test
+    fun aLocalFilePlaysAsOneStreamWithNoQualityChoice() {
+        controller.openFile(FILE)
+
+        val expected = ResolvedStreams("clip.mp4", FILE, FILE)
+        assertEquals(Load(expected, 0, true, PlaybackMode.VIDEO), engine.loads.single())
+        assertEquals(PlayerStatus.Ready("clip.mp4"), status)
+        assertTrue(controller.state.value.qualities.isEmpty())
+        assertEquals(FILE, host.grantedFile)
+        assertTrue(extractor.requests.isEmpty())
+
+        engine.positionMs = 7_000
+        controller.setMode(PlaybackMode.AUDIO)
+        assertEquals(Load(expected, 7_000, true, PlaybackMode.AUDIO), engine.loads.last())
+    }
+
+    @Test
+    fun anythingButAContentUriIsRefused() {
+        listOf("file:///data/data/com.bgtube/x", "https://example.com/a.mp4", "content://", "").forEach {
+            controller.openFile(it)
+
+            assertEquals(PlayerStatus.Failed(PlaybackError.FILE_UNAVAILABLE), status)
+        }
+        assertTrue(engine.loads.isEmpty())
+        assertEquals(0, host.starts)
+    }
+
+    @Test
+    fun anUnreadableFileIsReported() {
+        files.readable = false
+
+        controller.openFile(FILE)
+
+        assertEquals(PlayerStatus.Failed(PlaybackError.FILE_UNAVAILABLE), status)
+        assertEquals(false, host.running)
+    }
+
+    @Test
+    fun aFileThatWillNotPlayIsReportedAsUnsupportedAndALaterLinkIsNot() {
+        controller.openFile(FILE)
+        engine.onError!!.invoke()
+        assertEquals(PlayerStatus.Failed(PlaybackError.FILE_UNSUPPORTED), status)
+
+        controller.open(LINK)
+        resolve()
+        engine.onError!!.invoke()
+        assertEquals(PlayerStatus.Failed(PlaybackError.PLAYBACK), status)
+    }
+
     private companion object {
+        const val FILE = "content://media/external/video/1"
         const val LINK = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
     }
 }
