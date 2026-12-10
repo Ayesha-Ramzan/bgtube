@@ -16,6 +16,9 @@ interface PlaybackEngine {
     val playWhenReady: Boolean
 
     fun load(streams: ResolvedStreams, startPositionMs: Long, playWhenReady: Boolean, mode: PlaybackMode)
+
+    /** Stays in force across later [load] calls. */
+    fun setSpeed(speed: Float)
     fun stop()
     fun release()
 }

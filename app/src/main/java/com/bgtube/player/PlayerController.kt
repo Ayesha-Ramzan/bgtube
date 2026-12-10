@@ -24,7 +24,10 @@ data class PlayerState(
     val link: String = "",
     val status: PlayerStatus = PlayerStatus.Idle,
     val mode: PlaybackMode = PlaybackMode.VIDEO,
+    val speed: Float = 1f,
 )
+
+val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
 /** What keeps the process alive and shows the notification while something is loaded. */
 interface PlaybackHost {
@@ -146,6 +149,12 @@ class PlayerController(
         // Nothing loaded yet: the next load picks the mode up.
         val current = streams ?: return
         engine.load(current, engine.positionMs, engine.playWhenReady, mode)
+    }
+
+    fun setSpeed(speed: Float) {
+        if (speed !in PLAYBACK_SPEEDS) return
+        _state.update { it.copy(speed = speed) }
+        engine.setSpeed(speed)
     }
 
     fun stop() {

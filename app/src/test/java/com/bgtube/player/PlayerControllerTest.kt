@@ -40,6 +40,8 @@ class PlayerControllerTest {
             positionMs = startPositionMs
             this.playWhenReady = playWhenReady
         }
+        var appliedSpeed = 1f
+        override fun setSpeed(speed: Float) { appliedSpeed = speed }
         override fun stop() = Unit
         override fun release() { released = true }
     }
@@ -153,6 +155,19 @@ class PlayerControllerTest {
         assertEquals(Load(streams("one"), 50_000, true, PlaybackMode.VIDEO), engine.loads.last())
         assertEquals(PlayerStatus.Ready("one"), status)
         assertEquals(1, extractor.requests.size)
+    }
+
+    @Test
+    fun speedStaysAcrossAModeSwitchAndRejectsUnknownValues() {
+        controller.open(LINK)
+        resolve()
+
+        controller.setSpeed(1.5f)
+        controller.setMode(PlaybackMode.AUDIO)
+        controller.setSpeed(7f)
+
+        assertEquals(1.5f, controller.state.value.speed)
+        assertEquals(1.5f, engine.appliedSpeed)
     }
 
     @Test

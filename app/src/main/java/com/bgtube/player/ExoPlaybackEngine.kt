@@ -59,6 +59,8 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
                     .build(),
             )
             .setHandleAudioBecomingNoisy(true)
+            .setSeekBackIncrementMs(SEEK_STEP_MS)
+            .setSeekForwardIncrementMs(SEEK_STEP_MS)
             // Keeps CPU and Wi-Fi awake while playing with the screen off.
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
@@ -95,6 +97,8 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
             .build(),
     )
 
+    override fun setSpeed(speed: Float) = exo.setPlaybackSpeed(speed)
+
     override fun stop() {
         exo.stop()
         exo.clearMediaItems()
@@ -104,5 +108,6 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
 
     private companion object {
         const val START_BUFFER_MS = 1_000
+        const val SEEK_STEP_MS = 10_000L
     }
 }

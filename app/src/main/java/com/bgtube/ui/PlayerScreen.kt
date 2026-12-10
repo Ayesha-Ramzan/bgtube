@@ -1,7 +1,6 @@
 package com.bgtube.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,10 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.PlayerView
 import com.bgtube.overlay.OverlayPermissions
 import com.bgtube.overlay.RequiredPermission
 import com.bgtube.player.PlaybackError
@@ -62,6 +58,13 @@ fun PlayerScreen(
     LaunchedEffect(available) { if (!available) fullscreenRequested = false }
     BackHandler(enabled = fullscreen) { fullscreenRequested = false }
     if (fullscreen) FullscreenWindow()
+
+    var lockRequested by rememberSaveable { mutableStateOf(false) }
+    val loaded = state.status is PlayerStatus.Ready
+    val locked = lockRequested && loaded
+    LaunchedEffect(loaded) { if (!loaded) lockRequested = false }
+    // Declared after the fullscreen handler, so it wins: back does nothing while locked.
+    BackHandler(enabled = locked) {}
 
     Surface(
         Modifier.fillMaxSize(),
@@ -109,11 +112,15 @@ fun PlayerScreen(
                 PlayerStatus.Loading -> CircularProgressIndicator()
                 is PlayerStatus.Failed -> Text(status.error.message(), color = MaterialTheme.colorScheme.error)
                 is PlayerStatus.Ready -> {
-                    VideoSurface(
+                    VideoPane(
                         player,
                         audioOnly = state.mode == PlaybackMode.AUDIO,
                         fullscreen = fullscreen,
                         onFullscreen = { fullscreenRequested = it },
+                        locked = locked,
+                        onLock = { lockRequested = it },
+                        speed = state.speed,
+                        onSpeed = controller::setSpeed,
                         modifier = if (fullscreen) {
                             Modifier.fillMaxSize()
                         } else {
@@ -154,46 +161,6 @@ private fun PermissionList(permissions: OverlayPermissions, onGrant: (RequiredPe
         }
     }
 }
-
-/** Media3's view brings the play/pause, seek and fullscreen controls. */
-@OptIn(UnstableApi::class)
-@Composable
-private fun VideoSurface(
-    player: Player,
-    audioOnly: Boolean,
-    fullscreen: Boolean,
-    onFullscreen: (Boolean) -> Unit,
-    modifier: Modifier,
-) {
-    AndroidView(
-        factory = { context ->
-            PlayerView(context).apply {
-                this.player = player
-                setShowNextButton(false)
-                setShowPreviousButton(false)
-            }
-        },
-        update = { view ->
-            // Without a picture there is nothing to keep the screen on or hide the controls for.
-            view.keepScreenOn = !audioOnly
-            view.controllerHideOnTouch = !audioOnly
-            view.controllerShowTimeoutMs = if (audioOnly) 0 else CONTROLS_TIMEOUT_MS
-            if (audioOnly) view.showController()
-            // A listener is what makes the button appear, so audio mode removes it.
-            if (audioOnly) {
-                view.setControllerOnFullScreenModeChangedListener(null)
-            } else {
-                view.setFullscreenButtonClickListener { onFullscreen(it) }
-            }
-            // The back button leaves fullscreen without a click; the icon has to follow.
-            view.setFullscreenButtonState(fullscreen)
-        },
-        onRelease = { it.player = null },
-        modifier = modifier,
-    )
-}
-
-private const val CONTROLS_TIMEOUT_MS = 5_000
 
 private fun PlaybackError.message(): String = when (this) {
     PlaybackError.INVALID_LINK -> "That is not a YouTube video link."
