@@ -2,6 +2,7 @@ package com.bgtube.player
 
 import android.content.Context
 import android.content.Intent
+import com.bgtube.AudioResult
 import com.bgtube.MainActivity
 import com.bgtube.PlayerLauncher
 
@@ -23,5 +24,19 @@ object BgTubePlayerLauncher : PlayerLauncher {
                         Intent.FLAG_ACTIVITY_SINGLE_TOP,
                 ),
         )
+    }
+
+    override fun playAudio(
+        context: Context,
+        link: suspend () -> String?,
+        startPositionMs: () -> Long,
+        onResult: (AudioResult) -> Unit,
+    ) = Playback.get(context).controller.playAudioInBackground(link, startPositionMs, onResult)
+
+    // current, not get: asking must not create a player.
+    override fun backgroundAudio() = Playback.current?.controller?.backgroundAudio()
+
+    override fun stopBackgroundAudio() {
+        Playback.current?.controller?.stopBackgroundAudio()
     }
 }

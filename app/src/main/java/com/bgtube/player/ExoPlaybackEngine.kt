@@ -29,9 +29,12 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
     val player: Player get() = exo
 
     override var onError: (() -> Unit)? = null
+    override var onReady: (() -> Unit)? = null
 
     override val positionMs: Long get() = exo.currentPosition
     override val playWhenReady: Boolean get() = exo.playWhenReady
+    override var pausedByUser = false
+        private set
 
     init {
         // Media3 error stack traces can include the stream URL.
@@ -49,6 +52,19 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exo.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) onReady?.invoke()
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                // A focus loss while already paused must not undo the user's pause.
+                if (playWhenReady) {
+                    pausedByUser = false
+                } else if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
+                    pausedByUser = true
+                }
+            }
+
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 onError?.invoke()
             }
@@ -64,6 +80,8 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
         val videoUrl = streams.separateVideoUrl(mode)
         // The merged source reports the first child's metadata, so both carry the title.
         val media = if (videoUrl == null) audio else MergingMediaSource(source(videoUrl, streams.title), audio)
+        // A reload for a mode switch keeps the user's pause; a load that plays ends it.
+        if (playWhenReady) pausedByUser = false
         exo.setMediaSource(media, startPositionMs)
         exo.playWhenReady = playWhenReady
         exo.prepare()
@@ -78,6 +96,8 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
     )
 
     override fun stop() {
+        // The next load starts afresh.
+        pausedByUser = false
         exo.stop()
         exo.clearMediaItems()
     }

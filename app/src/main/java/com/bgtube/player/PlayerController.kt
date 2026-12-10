@@ -1,5 +1,7 @@
 package com.bgtube.player
 
+import com.bgtube.AudioResult
+import com.bgtube.BackgroundAudio
 import com.bgtube.ResolvedStreams
 import com.bgtube.StreamExtractor
 import kotlinx.coroutines.CancellationException
@@ -28,6 +30,9 @@ data class PlayerState(
 /** What keeps the process alive and shows the notification while something is loaded. */
 interface PlaybackHost {
     fun start()
+
+    /** Start with no screen in front. False when Android refuses. */
+    fun startInForeground(): Boolean
     fun stop()
 }
 
@@ -47,9 +52,18 @@ class PlayerController(
     private var resolving: Job? = null
     private var streams: ResolvedStreams? = null
     private var visible = true
+    private var audioRequest: ((AudioResult) -> Unit)? = null
+
+    /** What is loading or loaded came from [playAudioInBackground]. */
+    private var fromBackground = false
+
+    /** A background request is still loading; the service must stay in the foreground meanwhile. */
+    val isStartingAudio: Boolean get() = audioRequest != null
 
     init {
+        engine.onReady = { answerAudio(AudioResult.PLAYING) }
         engine.onError = {
+            answerAudio(AudioResult.FAILED)
             unload()
             setStatus(PlayerStatus.Failed(PlaybackError.PLAYBACK))
             host.stop()
@@ -93,6 +107,51 @@ class PlayerController(
         }
     }
 
+    /**
+     * Audio mode with no screen. Unlike [play] it starts sound while hidden, because the user just
+     * asked for it from a notification. See [com.bgtube.PlayerLauncher.playAudio].
+     */
+    fun playAudioInBackground(
+        link: suspend () -> String?,
+        startPositionMs: () -> Long,
+        onResult: (AudioResult) -> Unit,
+    ) {
+        unload()
+        _state.update { it.copy(status = PlayerStatus.Loading, mode = PlaybackMode.AUDIO) }
+        audioRequest = onResult
+        fromBackground = true
+        // Before searching: the tap only permits a service start for a few seconds.
+        if (!host.startInForeground()) {
+            endAudio(PlayerStatus.Idle)
+            return
+        }
+        resolving = scope.launch {
+            try {
+                val ref = link()?.let(YouTubeUrlParser::parse)
+                if (ref == null) {
+                    endAudio(PlayerStatus.Idle)
+                    return@launch
+                }
+                onLinkChange(ref.canonicalUrl)
+                val resolved = extractor.resolve(ref.canonicalUrl)
+                streams = resolved
+                engine.load(resolved, startPositionMs(), true, _state.value.mode)
+                setStatus(PlayerStatus.Ready(resolved.title))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                endAudio(PlayerStatus.Failed(e.toPlaybackError()))
+            }
+        }
+    }
+
+    fun backgroundAudio(): BackgroundAudio? =
+        if (fromBackground) BackgroundAudio(engine.positionMs, engine.pausedByUser) else null
+
+    fun stopBackgroundAudio() {
+        if (fromBackground) stop()
+    }
+
     fun setMode(mode: PlaybackMode) {
         if (mode == _state.value.mode) return
         _state.update { it.copy(mode = mode) }
@@ -120,16 +179,34 @@ class PlayerController(
 
     /** The app was swiped away. This controller is not usable afterwards. */
     fun close() {
+        fromBackground = false
         resolving?.cancel()
         streams = null
         engine.onError = null
+        engine.onReady = null
         engine.release()
+        answerAudio(AudioResult.CANCELLED)
     }
 
     private fun unload() {
+        fromBackground = false
         resolving?.cancel()
         streams = null
         engine.stop()
+        answerAudio(AudioResult.CANCELLED)
+    }
+
+    private fun endAudio(status: PlayerStatus) {
+        fromBackground = false
+        setStatus(status)
+        host.stop()
+        answerAudio(AudioResult.FAILED)
+    }
+
+    private fun answerAudio(result: AudioResult) {
+        val answer = audioRequest ?: return
+        audioRequest = null
+        answer(result)
     }
 
     private fun setStatus(status: PlayerStatus) = _state.update { it.copy(status = status) }

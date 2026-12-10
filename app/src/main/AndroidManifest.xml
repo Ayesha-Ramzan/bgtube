@@ -8,9 +8,15 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- "Auto background play": tells when YouTube is left. The user grants it in Settings. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        xmlns:tools="http://schemas.android.com/tools"
+        tools:ignore="ProtectedPermissions" />
 
     <application
         android:name=".App"
+        android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:label="@string/app_name"
         android:theme="@style/Theme.BGTube">
@@ -37,5 +43,9 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- The "Play as audio" notification button. -->
+        <receiver
+            android:name=".overlay.PlayAudioReceiver"
+            android:exported="false" />
     </application>
 </manifest>

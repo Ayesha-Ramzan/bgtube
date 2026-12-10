@@ -21,6 +21,7 @@ class Playback private constructor(context: Context) {
         private val intent get() = Intent(context, PlaybackService::class.java)
 
         override fun start() {
+            foregroundStart.started()
             try {
                 context.startService(intent)
             } catch (e: IllegalStateException) {
@@ -28,13 +29,31 @@ class Playback private constructor(context: Context) {
             }
         }
 
+        override fun startInForeground(): Boolean {
+            foregroundStart.foregroundRequested()
+            return try {
+                context.startForegroundService(intent.setAction(PlaybackService.ACTION_BACKGROUND_AUDIO))
+                true
+            } catch (e: IllegalStateException) {
+                // Android 12+ refuses when the start no longer counts as the user's action.
+                foregroundStart.refused()
+                false
+            }
+        }
+
         override fun stop() {
-            context.stopService(intent)
+            if (foregroundStart.requestStop()) context.stopService(intent)
         }
     }
 
     companion object {
         private var instance: Playback? = null
+
+        /** Outlives [release]: it tracks the service, not the player. */
+        val foregroundStart = ForegroundStartGate()
+
+        /** The existing instance, for callers that must not create a new player. */
+        val current: Playback? get() = instance
 
         fun get(context: Context): Playback =
             instance ?: Playback(context.applicationContext).also { instance = it }

@@ -1,5 +1,7 @@
 package com.bgtube.player
 
+import com.bgtube.AudioResult
+import com.bgtube.BackgroundAudio
 import com.bgtube.ResolvedStreams
 import com.bgtube.StreamExtractor
 import kotlinx.coroutines.CompletableDeferred
@@ -29,8 +31,10 @@ class PlayerControllerTest {
 
     private class FakeEngine : PlaybackEngine {
         override var onError: (() -> Unit)? = null
+        override var onReady: (() -> Unit)? = null
         override var positionMs = 0L
         override var playWhenReady = false
+        override var pausedByUser = false
         val loads = mutableListOf<Load>()
         var released = false
         override fun load(streams: ResolvedStreams, startPositionMs: Long, playWhenReady: Boolean, mode: PlaybackMode) {
@@ -48,6 +52,14 @@ class PlayerControllerTest {
         override fun start() {
             running = true
             starts++
+        }
+        var allowsForeground = true
+        var foregroundStarts = 0
+        override fun startInForeground(): Boolean {
+            if (!allowsForeground) return false
+            running = true
+            foregroundStarts++
+            return true
         }
         override fun stop() { running = false }
     }
@@ -229,6 +241,125 @@ class PlayerControllerTest {
         assertTrue(engine.released)
         assertNull(engine.onError)
         assertTrue(engine.loads.isEmpty())
+    }
+
+    private val results = mutableListOf<AudioResult>()
+
+    private fun playInBackground(link: String? = LINK, position: () -> Long = { 5_000 }) {
+        controller.onScreenHidden()
+        controller.playAudioInBackground({ link }, position) { results += it }
+    }
+
+    @Test
+    fun backgroundPlayStartsSoundWithNoScreen() {
+        var youTubeAt = 5_000L
+        playInBackground(position = { youTubeAt })
+        assertEquals(1, host.foregroundStarts)
+        youTubeAt = 8_000 // YouTube played on while we resolved.
+
+        resolve()
+
+        assertEquals(Load(streams("one"), 8_000, true, PlaybackMode.AUDIO), engine.loads.single())
+        assertTrue(controller.isStartingAudio)
+        assertTrue(results.isEmpty())
+
+        engine.onReady!!.invoke()
+        engine.onReady!!.invoke() // Rebuffering later must not answer again.
+
+        assertEquals(listOf(AudioResult.PLAYING), results)
+        assertEquals(false, controller.isStartingAudio)
+        assertTrue(host.running)
+    }
+
+    @Test
+    fun backgroundPlayWithNothingFoundStopsTheService() {
+        playInBackground(link = null)
+
+        assertEquals(listOf(AudioResult.FAILED), results)
+        assertEquals(PlayerStatus.Idle, status)
+        assertEquals(false, host.running)
+        assertTrue(extractor.requests.isEmpty())
+    }
+
+    @Test
+    fun backgroundPlayReportsAResolveError() {
+        playInBackground()
+
+        extractor.requests.single().second.completeExceptionally(PlaybackException(PlaybackError.PRIVATE))
+
+        assertEquals(listOf(AudioResult.FAILED), results)
+        assertEquals(false, host.running)
+    }
+
+    @Test
+    fun backgroundPlayReportsAStreamThatWillNotPlay() {
+        playInBackground()
+        resolve()
+
+        engine.onError!!.invoke()
+
+        assertEquals(listOf(AudioResult.FAILED), results)
+    }
+
+    @Test
+    fun backgroundPlayRefusedByAndroidDoesNotSearch() {
+        host.allowsForeground = false
+        var searched = false
+
+        controller.playAudioInBackground({ searched = true; LINK }, { 0 }) { results += it }
+
+        assertEquals(listOf(AudioResult.FAILED), results)
+        assertEquals(false, searched)
+    }
+
+    @Test
+    fun stoppingOrReplacingABackgroundRequestCancelsIt() {
+        playInBackground()
+        controller.stop()
+        playInBackground()
+        controller.open(LINK)
+
+        assertEquals(listOf(AudioResult.CANCELLED, AudioResult.CANCELLED), results)
+    }
+
+    @Test
+    fun backgroundAudioReportsPositionAndPauseAndCanBeStopped() {
+        playInBackground()
+        resolve()
+        engine.onReady!!.invoke()
+        engine.positionMs = 42_000
+        engine.pausedByUser = true
+
+        assertEquals(BackgroundAudio(42_000, pausedByUser = true), controller.backgroundAudio())
+
+        controller.stopBackgroundAudio()
+
+        assertNull(controller.backgroundAudio())
+        assertEquals(PlayerStatus.Idle, status)
+        assertEquals(false, host.running)
+    }
+
+    @Test
+    fun stoppingBackgroundAudioNeverStopsWhatTheUserChoseSince() {
+        playInBackground()
+        resolve()
+        controller.open(LINK)
+
+        assertNull(controller.backgroundAudio())
+        controller.stopBackgroundAudio()
+
+        assertEquals(PlayerStatus.Loading, status)
+        assertTrue(host.running)
+    }
+
+    @Test
+    fun aFailedBackgroundRequestLeavesNoBackgroundAudio() {
+        playInBackground(link = null)
+        assertNull(controller.backgroundAudio())
+
+        host.allowsForeground = false
+        playInBackground()
+        assertNull(controller.backgroundAudio())
     }
 
     private companion object {
