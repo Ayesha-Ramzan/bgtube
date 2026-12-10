@@ -21,7 +21,7 @@ h1{font-size:clamp(30px,6vw,52px);line-height:1.15;letter-spacing:-1px}
 #desktop{display:none;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:14px;max-width:520px;margin:20px auto 0;font-size:15px}
 section{padding:40px 0;border-top:1px solid var(--line)}
 h2{font-size:26px;margin-bottom:20px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px}
 .card{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:20px}
 .card h3{font-size:17px;margin-bottom:6px}
 .card p,li,details p{color:var(--muted);font-size:15px}
@@ -63,6 +63,12 @@ document.documentElement.dataset.theme=t==="dark"?"dark":"light";
 </section>
 
 <section>
+  <h2>A look at the app</h2>
+  <img src="screens.png" alt="BGTube main screen, empty and while playing" width="800" height="790" loading="lazy" style="display:block;max-width:100%;height:auto;margin:0 auto;background:var(--soft);border-radius:16px;padding:12px">
+  <p class="meta" style="text-align:center">Illustration of the app screen.</p>
+</section>
+
+<section>
   <h2>How to install</h2>
   <ol>
     <li>Open this page on your Android phone and tap <b>Download for Android</b>.</li>
@@ -80,7 +86,7 @@ document.documentElement.dataset.theme=t==="dark"?"dark":"light";
   <details><summary>How can I check the file?</summary><p>SHA-256: <code id="sha">55806ae7ce7ef267769aeca0b46d7479d41edcb7d9662e6c5fe59126042281ce</code></p></details>
 </section>
 
-<footer>BGTube is an independent project. It is not affiliated with or endorsed by YouTube or Google.</footer>
+<footer>BGTube is an independent project. It is not affiliated with or endorsed by YouTube or Google.<br><a href="https://github.com/Ayesha-Ramzan/bgtube" style="color:inherit">Source code</a> · Uses NewPipeExtractor (GPL-3.0)</footer>
 </div>
 <script>
 var root=document.documentElement,btn=document.getElementById('theme');
