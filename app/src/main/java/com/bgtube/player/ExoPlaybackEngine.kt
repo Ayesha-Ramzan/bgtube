@@ -5,6 +5,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
@@ -24,10 +25,13 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
             .setReadTimeoutMs(15_000),
     )
 
-    /** Exposed for the video surface only. */
+    /** For the video surface and the media session. */
     val player: Player get() = exo
 
     override var onError: (() -> Unit)? = null
+
+    override val positionMs: Long get() = exo.currentPosition
+    override val playWhenReady: Boolean get() = exo.playWhenReady
 
     init {
         // Media3 error stack traces can include the stream URL.
@@ -41,6 +45,8 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
                 /* handleAudioFocus = */ true,
             )
             .setHandleAudioBecomingNoisy(true)
+            // Keeps CPU and Wi-Fi awake while playing with the screen off.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exo.addListener(object : Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -49,20 +55,27 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
         })
     }
 
-    override fun load(streams: ResolvedStreams, startPositionMs: Long, playWhenReady: Boolean) {
-        val audio = sources.createMediaSource(MediaItem.fromUri(streams.audioUrl))
-        val videoUrl = streams.videoUrl
-        val source = if (videoUrl == null || videoUrl == streams.audioUrl) {
-            audio
-        } else {
-            MergingMediaSource(sources.createMediaSource(MediaItem.fromUri(videoUrl)), audio)
-        }
-        exo.setMediaSource(source, startPositionMs)
+    override fun load(streams: ResolvedStreams, startPositionMs: Long, playWhenReady: Boolean, mode: PlaybackMode) {
+        // A muxed stream carries video even in audio mode, so the track is switched off too.
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, mode == PlaybackMode.AUDIO)
+            .build()
+        val audio = source(streams.audioUrl, streams.title)
+        val videoUrl = streams.separateVideoUrl(mode)
+        // The merged source reports the first child's metadata, so both carry the title.
+        val media = if (videoUrl == null) audio else MergingMediaSource(source(videoUrl, streams.title), audio)
+        exo.setMediaSource(media, startPositionMs)
         exo.playWhenReady = playWhenReady
         exo.prepare()
     }
 
-    override fun pause() = exo.pause()
+    /** The title is what the notification and lock screen show. */
+    private fun source(url: String, title: String) = sources.createMediaSource(
+        MediaItem.Builder()
+            .setUri(url)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
+            .build(),
+    )
 
     override fun stop() {
         exo.stop()
