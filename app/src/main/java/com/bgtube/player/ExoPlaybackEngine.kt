@@ -29,6 +29,7 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
     val player: Player get() = exo
 
     override var onError: (() -> Unit)? = null
+    override var onReady: (() -> Unit)? = null
 
     override val positionMs: Long get() = exo.currentPosition
     override val playWhenReady: Boolean get() = exo.playWhenReady
@@ -49,6 +50,10 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exo.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) onReady?.invoke()
+            }
+
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 onError?.invoke()
             }

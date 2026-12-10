@@ -9,4 +9,28 @@ import android.content.Context
 interface PlayerLauncher {
     /** Opens [url] (any YouTube link form) in BGTube's player. */
     fun open(context: Context, url: String)
+
+    /**
+     * Plays a video as audio without opening a screen. Call on the main thread, directly from a user
+     * action: only then may Android start the playback service from the background.
+     *
+     * [link] runs once that service is on its way, so a slow search cannot lose the permission to
+     * start it; null means there is nothing to play. [startPositionMs] is asked just before loading.
+     * [onResult] is called exactly once, on the main thread.
+     */
+    fun playAudio(
+        context: Context,
+        link: suspend () -> String?,
+        startPositionMs: () -> Long,
+        onResult: (AudioResult) -> Unit,
+    )
+}
+
+enum class AudioResult {
+    /** The audio is loaded and playing. */
+    PLAYING,
+    FAILED,
+
+    /** The user stopped it or chose something else first. */
+    CANCELLED,
 }
