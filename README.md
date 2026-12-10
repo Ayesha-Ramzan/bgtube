@@ -51,3 +51,7 @@ Requires JDK 17 or newer and the Android SDK (compile SDK 35).
 | `website/` | Download page; put the APK next to `index.html` as `BGTube.apk` |
 
 Built with Kotlin, Jetpack Compose, Media3 and [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0). YouTube changes often, so keep the extractor updated.
+
+## License
+
+[GPL-3.0](LICENSE). Contributions and forks are welcome under the same license.
