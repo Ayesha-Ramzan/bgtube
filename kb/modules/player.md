@@ -14,8 +14,12 @@ Owns `app/src/main/java/com/bgtube/player/` and `ui/`. See [[decisions]] and [[p
 - `player/NewPipeSource` + `OkHttpDownloader`: the only network code for resolving.
 - `player/StreamSelector`: pure choice of streams. `PlaybackError`: error enum and exception mapping.
 - `player/PlaybackEngine` / `ExoPlaybackEngine`: ExoPlayer behind a fakeable interface.
+- `player/PlaybackMode`: Video/Audio and which streams each mode fetches.
+- `player/PlayerController`: all playback state and decisions (pure, tested).
+- `player/Playback`: process-wide holder of player and controller; starts/stops the service.
+- `player/PlaybackService`: `MediaSessionService` (notification, foreground, swipe-away).
 - `player/BgTubePlayerLauncher`: `PlayerLauncher` impl (intent to `MainActivity`).
-- `ui/PlayerViewModel` (state, owns the engine) and `ui/PlayerScreen`.
+- `ui/PlayerScreen`: Compose screen, including the missing overlay permissions.
 
 ## Public interfaces
 - `BgTubePlayerLauncher.open(context, url)`. Do not change the seam signatures: ask via `/conflict-report`.
@@ -35,5 +39,7 @@ A full run takes about 9 minutes on one core.
 - Never log or keep extractor/HTTP exceptions: their messages carry URLs. `PlaybackException` drops the cause.
 - A blocking socket read ignores coroutine cancellation, hence the separate scope in `NewPipeStreamExtractor`.
 - Only progressive-delivery streams are used; live needs `media3-exoplayer-hls` (not a dependency yet).
-- M1 is foreground only: `MainActivity.onStop` pauses. M2 moves the engine into a `MediaSessionService`.
+- No `MediaController` binds the service: `PlaybackService.onCreate` calls `addSession`, and `PlayerController` starts it while the screen is in front (Android refuses background starts).
+- A link that finishes loading after the user left is loaded paused, for the same reason.
+- Media3 1.5 leaves the foreground on pause, so Android may stop the service later. The player is kept and `onScreenShown` restarts it; only swipe-away releases everything.
 - `VideoStream.isVideoOnly` field access is deprecated (compiler warning in `NewPipeSource`); use `isVideoOnly()` next time that file changes.
