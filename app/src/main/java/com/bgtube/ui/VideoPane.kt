@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerView
 import com.bgtube.player.PLAYBACK_SPEEDS
 
@@ -34,7 +35,7 @@ fun qualityLabel(quality: Int?): String = if (quality == null) "Auto" else "${qu
 
 /**
  * The video with its controls, the same in the page and in fullscreen. Media3's view brings
- * play/pause, 10 s back and forward, the seek bar and the fullscreen button; speed and lock sit on
+ * play/pause, the seek bar and the fullscreen button; 10 s back and forward, speed and lock sit on
  * top of it.
  */
 @OptIn(UnstableApi::class)
@@ -54,6 +55,7 @@ fun VideoPane(
     modifier: Modifier,
 ) {
     var controlsVisible by remember { mutableStateOf(false) }
+    var playerView by remember { mutableStateOf<PlayerView?>(null) }
     var speedMenuOpen by remember { mutableStateOf(false) }
     var qualityMenuOpen by remember { mutableStateOf(false) }
 
@@ -68,6 +70,15 @@ fun VideoPane(
                     this.player = player
                     setShowNextButton(false)
                     setShowPreviousButton(false)
+                    // Media3 drops these two on a small player, so ours below replace them.
+                    setShowRewindButton(false)
+                    setShowFastForwardButton(false)
+                    playerView = this
+                    // The same red as the app; Media3's default bar is white.
+                    findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.apply {
+                        setPlayedColor(SEEK_BAR_COLOR)
+                        setScrubberColor(SEEK_BAR_COLOR)
+                    }
                     // Media3's gear has its own speed list; one speed picker is enough.
                     findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
                 }
@@ -102,6 +113,17 @@ fun VideoPane(
             )
             OverlayButton("Unlock", Modifier.align(Alignment.TopEnd).padding(8.dp)) { onLock(false) }
         } else if (controlsVisible || speedMenuOpen || qualityMenuOpen) {
+            // Either side of Media3's play button.
+            Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(112.dp)) {
+                OverlayButton("-10s") {
+                    player.seekBack()
+                    playerView?.showController() // Restarts the hide timer, as Media3's buttons do.
+                }
+                OverlayButton("+10s") {
+                    player.seekForward()
+                    playerView?.showController()
+                }
+            }
             // An open menu keeps the row: Media3 hides its controls after a few seconds.
             Row(
                 Modifier.align(Alignment.TopEnd).padding(8.dp),
@@ -165,3 +187,4 @@ private fun OverlayButton(label: String, modifier: Modifier = Modifier, onClick:
 }
 
 private const val CONTROLS_TIMEOUT_MS = 5_000
+private const val SEEK_BAR_COLOR = 0xFFFF0000.toInt()
