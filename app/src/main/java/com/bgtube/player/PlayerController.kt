@@ -35,7 +35,8 @@ val PLAYBACK_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
 /** What keeps the process alive and shows the notification while something is loaded. */
 interface PlaybackHost {
-    fun start()
+    /** [fileUri] is a local file the service must stay allowed to read after the screen is closed. */
+    fun start(fileUri: String? = null)
 
     /** Start with no screen in front. False when Android refuses. */
     fun startInForeground(): Boolean
@@ -51,6 +52,7 @@ class PlayerController(
     private val engine: PlaybackEngine,
     private val host: PlaybackHost,
     private val scope: CoroutineScope,
+    private val files: LocalFiles,
 ) {
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
@@ -58,6 +60,7 @@ class PlayerController(
     private var resolving: Job? = null
     private var streams: ResolvedStreams? = null
     private var visible = true
+    private var playingFile = false
     private var audioRequest: ((AudioResult) -> Unit)? = null
 
     /** A background request is still loading; the service must stay in the foreground meanwhile. */
@@ -67,8 +70,9 @@ class PlayerController(
         engine.onReady = { answerAudio(AudioResult.PLAYING) }
         engine.onError = {
             answerAudio(AudioResult.FAILED)
+            val error = if (playingFile) PlaybackError.FILE_UNSUPPORTED else PlaybackError.PLAYBACK
             unload()
-            setStatus(PlayerStatus.Failed(PlaybackError.PLAYBACK))
+            setStatus(PlayerStatus.Failed(error))
             host.stop()
         }
     }
@@ -103,6 +107,30 @@ class PlayerController(
                 throw e
             } catch (e: Exception) {
                 setStatus(PlayerStatus.Failed(e.toPlaybackError()))
+                host.stop()
+            }
+        }
+    }
+
+    /** A file picked or shared by the user: same player, one stream that holds sound and picture. */
+    fun openFile(uri: String) {
+        unload()
+        if (!isContentUri(uri)) {
+            setStatus(PlayerStatus.Failed(PlaybackError.FILE_UNAVAILABLE))
+            host.stop()
+            return
+        }
+        playingFile = true
+        setStatus(PlayerStatus.Loading)
+        host.start(uri)
+        resolving = scope.launch {
+            try {
+                val title = files.title(uri)
+                loadResolved(ResolvedStreams(title, videoUrl = uri, audioUrl = uri), 0L, visible)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                setStatus(PlayerStatus.Failed(PlaybackError.FILE_UNAVAILABLE))
                 host.stop()
             }
         }
@@ -208,6 +236,7 @@ class PlayerController(
     private fun unload() {
         resolving?.cancel()
         streams = null
+        playingFile = false
         _state.update { it.copy(qualities = emptyList(), quality = null) }
         engine.stop()
         answerAudio(AudioResult.CANCELLED)

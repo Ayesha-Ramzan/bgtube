@@ -12,7 +12,7 @@ import org.schabi.newpipe.extractor.exceptions.YoutubeMusicPremiumContentExcepti
 import java.io.IOException
 import java.io.InterruptedIOException
 
-/** Everything that can go wrong between a pasted link and a playing video. */
+/** Everything that can go wrong between a link or file and a playing video. */
 enum class PlaybackError {
     INVALID_LINK,
     AGE_RESTRICTED,
@@ -26,6 +26,8 @@ enum class PlaybackError {
     TIMEOUT,
     EXTRACTION,
     PLAYBACK,
+    FILE_UNAVAILABLE,
+    FILE_UNSUPPORTED,
 }
 
 /**

@@ -2,6 +2,7 @@ package com.bgtube.player
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.media3.common.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,17 +16,38 @@ class Playback private constructor(context: Context) {
 
     val player: Player get() = engine.player
 
-    val controller = PlayerController(NewPipeStreamExtractor(), engine, ServiceHost(context), scope)
+    val controller = PlayerController(
+        NewPipeStreamExtractor(),
+        engine,
+        ServiceHost(context),
+        scope,
+        ContentLocalFiles(context),
+    )
 
     private class ServiceHost(private val context: Context) : PlaybackHost {
         private val intent get() = Intent(context, PlaybackService::class.java)
 
-        override fun start() {
+        override fun start(fileUri: String?) {
             foregroundStart.started()
             try {
-                context.startService(intent)
+                if (fileUri == null) context.startService(intent) else startReading(fileUri)
             } catch (e: IllegalStateException) {
                 // Refused because the app is not in front; the next screen start tries again.
+            }
+        }
+
+        /**
+         * A shared or picked file is only readable while the screen that received it exists. Handing
+         * the grant to the service keeps seeking working after Back closes that screen.
+         */
+        private fun startReading(fileUri: String) {
+            try {
+                context.startService(
+                    intent.setData(Uri.parse(fileUri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                )
+            } catch (e: SecurityException) {
+                // We hold no grant we may pass on; the controller reports an unreadable file itself.
+                context.startService(intent)
             }
         }
 

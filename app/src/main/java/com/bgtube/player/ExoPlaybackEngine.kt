@@ -7,8 +7,10 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -19,11 +21,15 @@ import com.bgtube.ResolvedStreams
 @OptIn(UnstableApi::class)
 class ExoPlaybackEngine(context: Context) : PlaybackEngine {
     private val exo: ExoPlayer
+    // DefaultDataSource reads content URIs (local files) and passes web streams to the HTTP one.
     private val sources = ProgressiveMediaSource.Factory(
-        DefaultHttpDataSource.Factory()
-            .setUserAgent(OkHttpDownloader.USER_AGENT)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(15_000),
+        DefaultDataSource.Factory(
+            context.applicationContext,
+            DefaultHttpDataSource.Factory()
+                .setUserAgent(OkHttpDownloader.USER_AGENT)
+                .setConnectTimeoutMs(15_000)
+                .setReadTimeoutMs(15_000),
+        ),
     )
 
     /** For the video surface and the media session. */
@@ -67,6 +73,11 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
         exo.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) onReady?.invoke()
+            }
+
+            // A known container with no decodable track raises no error and just plays nothing.
+            override fun onTracksChanged(tracks: Tracks) {
+                if (!tracks.isEmpty && tracks.groups.none { it.isSupported(true) }) onError?.invoke()
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
