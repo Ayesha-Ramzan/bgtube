@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bgtube.overlay.OverlayPermissionChecker
@@ -23,6 +24,30 @@ import com.bgtube.overlay.RequiredPermission
 import com.bgtube.player.BgTubePlayerLauncher
 import com.bgtube.player.Playback
 import com.bgtube.ui.PlayerScreen
+
+private val Red = Color(0xFFF00000)
+
+// Every slot the screen uses is set, so no default purple shows through.
+private val LightColors = lightColorScheme(
+    primary = Red,
+    onPrimary = Color.White,
+    secondaryContainer = Color(0xFFFFDAD6),
+    onSecondaryContainer = Color(0xFF410002),
+    background = Color.White,
+    surface = Color.White,
+    surfaceContainer = Color(0xFFF2F2F2),
+    surfaceContainerHighest = Color(0xFFF2F2F2),
+)
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFFFF4E45),
+    onPrimary = Color.White,
+    secondaryContainer = Color(0xFF7A0000),
+    onSecondaryContainer = Color.White,
+    background = Color(0xFF0F0F0F),
+    surface = Color(0xFF0F0F0F),
+    surfaceContainer = Color(0xFF212121),
+    surfaceContainerHighest = Color(0xFF212121),
+)
 
 class MainActivity : ComponentActivity() {
     private lateinit var playback: Playback
@@ -35,7 +60,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         playback = Playback.get(this)
         setContent {
-            MaterialTheme(if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            MaterialTheme(if (isSystemInDarkTheme()) DarkColors else LightColors) {
                 PlayerScreen(playback.controller, playback.player, permissions, ::openSettings)
             }
         }
