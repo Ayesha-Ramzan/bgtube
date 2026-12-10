@@ -17,7 +17,6 @@ internal class AudioOfferController(
     context: Context,
     launcher: PlayerLauncher,
     youTube: YouTubeControls,
-    private val onHandoff: () -> Unit,
     handoff: Handoff = Handoff(NewPipeVideoSearch()),
 ) {
     private val scope: CoroutineScope = MainScope()
@@ -33,12 +32,7 @@ internal class AudioOfferController(
     private var lastSeen: DetectedVideo? = null
 
     fun start() {
-        PlayAudioReceiver.onTap = {
-            lastSeen?.let {
-                onHandoff()
-                audio.tap(it)
-            }
-        }
+        PlayAudioReceiver.onTap = { lastSeen?.let(audio::tap) }
         scope.launch(Dispatchers.Main.immediate) {
             YouTubePlaybackState.detected.collect { video -> if (video != null) lastSeen = video }
         }

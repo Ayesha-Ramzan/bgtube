@@ -11,16 +11,11 @@ object YouTubePlaybackState {
     private val _detected = MutableStateFlow<DetectedVideo?>(null)
     val detected: StateFlow<DetectedVideo?> = _detected
 
-    private val _activity = MutableStateFlow<YouTubeActivity>(YouTubeActivity.Stopped)
-    internal val activity: StateFlow<YouTubeActivity> = _activity
-
     internal fun update(sessions: List<SessionSnapshot>) {
         _detected.value = YouTubePlaybackDetector.detect(sessions)
-        _activity.value = youTubeActivity(sessions)
     }
 
     internal fun clear() {
         _detected.value = null
-        _activity.value = YouTubeActivity.Stopped
     }
 }

@@ -32,11 +32,4 @@ object BgTubePlayerLauncher : PlayerLauncher {
         startPositionMs: () -> Long,
         onResult: (AudioResult) -> Unit,
     ) = Playback.get(context).controller.playAudioInBackground(link, startPositionMs, onResult)
-
-    // current, not get: asking must not create a player.
-    override fun backgroundAudio() = Playback.current?.controller?.backgroundAudio()
-
-    override fun stopBackgroundAudio() {
-        Playback.current?.controller?.stopBackgroundAudio()
-    }
 }
