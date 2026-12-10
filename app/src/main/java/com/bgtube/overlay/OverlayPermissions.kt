@@ -26,6 +26,20 @@ enum class RequiredPermission(val why: String) {
     DRAW_OVER_APPS("Lets BGTube show the floating icon on top of the YouTube app."),
 }
 
+/** Which system screen can grant notification access on a given Android version. */
+enum class NotificationSettingsScreen {
+    /** The list of all notification listeners (the only option before Android 11). */
+    LIST,
+
+    /** BGTube's own listener page, added in API 30. */
+    DETAIL,
+    ;
+
+    companion object {
+        fun forSdk(sdkInt: Int): NotificationSettingsScreen = if (sdkInt >= 30) DETAIL else LIST
+    }
+}
+
 /** Pure parsing of the system's enabled-listeners string ("pkg/cls:pkg/cls"). */
 object NotificationAccess {
     fun isEnabled(enabledListeners: String?, packageName: String, serviceClassName: String): Boolean {

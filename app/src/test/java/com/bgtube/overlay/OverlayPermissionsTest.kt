@@ -23,6 +23,18 @@ class OverlayPermissionsTest {
         assertFalse(OverlayPermissions(false, true).canShowBubble)
     }
 
+    @Test fun belowApi30UsesTheListenerListScreen() {
+        // The detail action does not exist there: starting it throws ActivityNotFoundException.
+        for (sdk in 26..29) {
+            assertEquals(NotificationSettingsScreen.LIST, NotificationSettingsScreen.forSdk(sdk))
+        }
+    }
+
+    @Test fun api30AndLaterUsesTheDetailScreen() {
+        assertEquals(NotificationSettingsScreen.DETAIL, NotificationSettingsScreen.forSdk(30))
+        assertEquals(NotificationSettingsScreen.DETAIL, NotificationSettingsScreen.forSdk(35))
+    }
+
     @Test fun listenerFoundInEnabledList() {
         val s = "com.other/com.other.Svc:com.bgtube/$cls"
         assertTrue(NotificationAccess.isEnabled(s, "com.bgtube", cls))
