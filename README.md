@@ -18,7 +18,7 @@ Live streams are not supported yet.
 
 ## Screenshots
 
-<img src="docs/screenshots/app.png" alt="BGTube playing a video on an Android phone" width="280">
+<img src="docs/screenshots/app.png" alt="Illustration of the BGTube main screen, empty and while playing" width="700">
 
 <img src="docs/screenshots/website.png" alt="BGTube download page" width="700">
 
