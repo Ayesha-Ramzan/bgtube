@@ -1,6 +1,7 @@
 package com.bgtube.player
 
 import com.bgtube.AudioResult
+import com.bgtube.BackgroundAudio
 import com.bgtube.ResolvedStreams
 import com.bgtube.StreamExtractor
 import kotlinx.coroutines.CompletableDeferred
@@ -33,6 +34,7 @@ class PlayerControllerTest {
         override var onReady: (() -> Unit)? = null
         override var positionMs = 0L
         override var playWhenReady = false
+        override var pausedByUser = false
         val loads = mutableListOf<Load>()
         var released = false
         override fun load(streams: ResolvedStreams, startPositionMs: Long, playWhenReady: Boolean, mode: PlaybackMode) {
@@ -318,6 +320,46 @@ class PlayerControllerTest {
         controller.open(LINK)
 
         assertEquals(listOf(AudioResult.CANCELLED, AudioResult.CANCELLED), results)
+    }
+
+    @Test
+    fun backgroundAudioReportsPositionAndPauseAndCanBeStopped() {
+        playInBackground()
+        resolve()
+        engine.onReady!!.invoke()
+        engine.positionMs = 42_000
+        engine.pausedByUser = true
+
+        assertEquals(BackgroundAudio(42_000, pausedByUser = true), controller.backgroundAudio())
+
+        controller.stopBackgroundAudio()
+
+        assertNull(controller.backgroundAudio())
+        assertEquals(PlayerStatus.Idle, status)
+        assertEquals(false, host.running)
+    }
+
+    @Test
+    fun stoppingBackgroundAudioNeverStopsWhatTheUserChoseSince() {
+        playInBackground()
+        resolve()
+        controller.open(LINK)
+
+        assertNull(controller.backgroundAudio())
+        controller.stopBackgroundAudio()
+
+        assertEquals(PlayerStatus.Loading, status)
+        assertTrue(host.running)
+    }
+
+    @Test
+    fun aFailedBackgroundRequestLeavesNoBackgroundAudio() {
+        playInBackground(link = null)
+        assertNull(controller.backgroundAudio())
+
+        host.allowsForeground = false
+        playInBackground()
+        assertNull(controller.backgroundAudio())
     }
 
     private companion object {

@@ -18,11 +18,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.unit.dp
@@ -42,6 +44,10 @@ fun PlayerScreen(
     player: Player,
     missingPermissions: List<RequiredPermission>,
     onGrant: (RequiredPermission) -> Unit,
+    autoPlay: Boolean,
+    onAutoPlayChange: (Boolean) -> Unit,
+    usageAccessGranted: Boolean,
+    onGrantUsageAccess: () -> Unit,
 ) {
     val state by controller.state.collectAsState()
     val clipboard = LocalClipboardManager.current
@@ -86,8 +92,39 @@ fun PlayerScreen(
                     Text(status.title, style = MaterialTheme.typography.titleMedium)
                 }
             }
+            AutoPlaySwitch(autoPlay, onAutoPlayChange, usageAccessGranted, onGrantUsageAccess)
             if (missingPermissions.isNotEmpty()) PermissionList(missingPermissions, onGrant)
         }
+    }
+}
+
+@Composable
+private fun AutoPlaySwitch(
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    usageAccessGranted: Boolean,
+    onGrantUsageAccess: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Auto background play", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+    Text(
+        "When you leave YouTube while a video plays, BGTube continues it as audio, and hands it " +
+            "back when you return. While this is on, the title and channel of what you watch are " +
+            "searched on YouTube. Needs notification access and Usage access (to see when you leave " +
+            "YouTube). Android 12 and newer may also need display over other apps.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (!usageAccessGranted) {
+        if (checked) {
+            Text(
+                "Not working yet: Usage access is missing.",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        OutlinedButton(onClick = onGrantUsageAccess) { Text("Allow Usage access") }
     }
 }
 
