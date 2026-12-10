@@ -6,7 +6,7 @@ import org.junit.Test
 import org.schabi.newpipe.extractor.NewPipe
 
 class SharedDownloaderTest {
-    /** The overlay's search has no downloader of its own: `App.onCreate` touching the launcher is it. */
+    /** The overlay's search depends on this; `App.onCreate` touching the launcher triggers it. */
     @Test
     fun theLauncherInstallsTheDownloaderTheSearchUses() {
         assertNotNull(BgTubePlayerLauncher)
