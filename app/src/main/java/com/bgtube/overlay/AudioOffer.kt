@@ -5,6 +5,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 
 /** Where the last "Play as audio" tap stands. */
@@ -21,10 +22,15 @@ internal sealed interface OfferNotification {
     data class Failed(val title: String?, val message: String) : OfferNotification
 }
 
-internal fun offerNotification(detected: DetectedVideo?, phase: OfferPhase): OfferNotification = when {
+/** [swiped] is the video whose offer the user swiped away: no offer again until another video. */
+internal fun offerNotification(
+    detected: DetectedVideo?,
+    phase: OfferPhase,
+    swiped: DetectedVideo? = null,
+): OfferNotification = when {
     // Stays while loading: our audio-focus request pauses YouTube before our sound starts.
     phase is OfferPhase.Working -> OfferNotification.Working(phase.video.title)
-    detected == null -> OfferNotification.Hidden
+    detected == null || detected == swiped -> OfferNotification.Hidden
     phase is OfferPhase.Failed && phase.video == detected ->
         OfferNotification.Failed(detected.title, phase.message)
     else -> OfferNotification.Offer(detected.title)
@@ -35,8 +41,9 @@ internal fun offerNotification(detected: DetectedVideo?, phase: OfferPhase): Off
 internal fun offerNotifications(
     detected: Flow<DetectedVideo?>,
     phase: Flow<OfferPhase>,
+    swiped: Flow<DetectedVideo?> = flowOf(null),
 ): Flow<OfferNotification> =
-    combine(detected, phase, ::offerNotification)
+    combine(detected, phase, swiped, ::offerNotification)
         .mapLatest {
             if (it == OfferNotification.Hidden) delay(HIDE_DELAY_MS)
             it

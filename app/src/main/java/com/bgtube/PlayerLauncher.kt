@@ -26,6 +26,12 @@ interface PlayerLauncher {
     )
 }
 
+/**
+ * Notification extra holding the PendingIntent to run when the user swipes that notification away.
+ * Used instead of `deleteIntent`, which Android also fires for "Clear all".
+ */
+const val EXTRA_ON_SWIPE = "com.bgtube.ON_SWIPE"
+
 enum class AudioResult {
     /** The audio is loaded and playing. */
     PLAYING,

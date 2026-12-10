@@ -31,6 +31,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        setMediaNotificationProvider(SwipeAwareNotificationProvider(this))
         val openScreen = PendingIntent.getActivity(
             this,
             0,
