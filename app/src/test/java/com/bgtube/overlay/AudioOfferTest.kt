@@ -1,5 +1,10 @@
 package com.bgtube.overlay
 
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -16,6 +21,21 @@ class AudioOfferTest {
     @Test
     fun loadingStaysUpWhenYouTubeLosesAudioFocus() {
         assertEquals(OfferNotification.Working("Title"), offerNotification(null, OfferPhase.Working(video)))
+    }
+
+    @Test
+    fun theNotificationIsRemovedOnceYouTubeStaysStopped() = runBlocking {
+        val detected = MutableStateFlow<DetectedVideo?>(video)
+        val shown = Channel<OfferNotification>(Channel.UNLIMITED)
+        val job = launch {
+            offerNotifications(detected, MutableStateFlow(OfferPhase.Idle)).collect { shown.send(it) }
+        }
+        assertEquals(OfferNotification.Offer("Title"), shown.receive())
+
+        detected.value = null
+
+        assertEquals(OfferNotification.Hidden, withTimeout(5_000) { shown.receive() })
+        job.cancel()
     }
 
     @Test
