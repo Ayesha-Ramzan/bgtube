@@ -8,11 +8,12 @@ updated: 2026-12-10
 Owns `app/src/main/java/com/bgtube/overlay/`. See [[decisions]] (item 4) and [[plan]].
 
 ## Code map
-- Seam (orchestrator-owned, root package): `PlayerLauncher.open(context, url)` is the only hand-off to the player.
+- Seam (orchestrator-owned, root package): `PlayerLauncher` is the only hand-off to the player: `open` (bubble, opens the screen) and `playAudio` (notification, no screen).
 - `overlay/YouTubePlaybackDetector.kt` — pure: `SessionSnapshot` list → `DetectedVideo?` (YouTube pkg + PLAYING only).
 - `overlay/YouTubePlaybackState.kt` — `StateFlow<DetectedVideo?>` singleton.
 - `overlay/YouTubeListenerService.kt` — thin `NotificationListenerService`; tracks MediaSessions, never reads notifications; hosts the bubble and pauses YouTube.
 - `overlay/BubbleController.kt` — detection → bubble, tap → hand-off. `BubbleVisibility.kt` (pure, hide delay), `BubblePlacement.kt` (pure geometry), `BubbleWindow.kt` (overlay windows, drag, message).
+- "Play as audio" (#15): `AudioOffer.kt` (pure notification state), `AudioHandoff.kt` (pure tap decisions), `PlaybackPosition.kt` (pure position estimate), `AudioOfferController.kt` + `AudioOfferNotification.kt` (glue, `PlayAudioReceiver`).
 - `overlay/Handoff.kt` — `VideoSearch` interface, timeout, result; `VideoMatcher.kt` — pure matching.
 - `overlay/NewPipeVideoSearch.kt` + `SearchDownloader.kt` — the only network code here.
 - `overlay/OverlayWiring.kt` — `App.onCreate` sets the `PlayerLauncher`.
@@ -38,4 +39,6 @@ export JAVA_HOME=$HOME/.local/opt/jdk ANDROID_HOME=$HOME/.local/opt/android-sdk 
 - A match needs equal title and channel and exactly one such video. Translated titles or ads end in "not found".
 - `NewPipe.init` is process-global: only initialise when `getDownloader()` is null.
 - Background activity start relies on "draw over other apps". Xiaomi/MIUI has an extra "pop-up while in background" permission; untested.
+- Our audio-focus request pauses YouTube when loading starts, so a failure after that resumes it.
+- The "Play as audio" notification needs notification access only. Without `POST_NOTIFICATIONS` (Android 13+) it is silently not shown.
 - Granting overlay permission while a video keeps playing shows the bubble only at the next playback change.
