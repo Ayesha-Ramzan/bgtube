@@ -1,6 +1,7 @@
 package com.bgtube.player
 
 import com.bgtube.AudioResult
+import com.bgtube.BackgroundAudio
 import com.bgtube.ResolvedStreams
 import com.bgtube.StreamExtractor
 import kotlinx.coroutines.CancellationException
@@ -52,6 +53,9 @@ class PlayerController(
     private var streams: ResolvedStreams? = null
     private var visible = true
     private var audioRequest: ((AudioResult) -> Unit)? = null
+
+    /** What is loading or loaded came from [playAudioInBackground]. */
+    private var fromBackground = false
 
     /** A background request is still loading; the service must stay in the foreground meanwhile. */
     val isStartingAudio: Boolean get() = audioRequest != null
@@ -115,6 +119,7 @@ class PlayerController(
         unload()
         _state.update { it.copy(status = PlayerStatus.Loading, mode = PlaybackMode.AUDIO) }
         audioRequest = onResult
+        fromBackground = true
         // Before searching: the tap only permits a service start for a few seconds.
         if (!host.startInForeground()) {
             endAudio(PlayerStatus.Idle)
@@ -138,6 +143,13 @@ class PlayerController(
                 endAudio(PlayerStatus.Failed(e.toPlaybackError()))
             }
         }
+    }
+
+    fun backgroundAudio(): BackgroundAudio? =
+        if (fromBackground) BackgroundAudio(engine.positionMs, engine.pausedByUser) else null
+
+    fun stopBackgroundAudio() {
+        if (fromBackground) stop()
     }
 
     fun setMode(mode: PlaybackMode) {
@@ -167,6 +179,7 @@ class PlayerController(
 
     /** The app was swiped away. This controller is not usable afterwards. */
     fun close() {
+        fromBackground = false
         resolving?.cancel()
         streams = null
         engine.onError = null
@@ -176,6 +189,7 @@ class PlayerController(
     }
 
     private fun unload() {
+        fromBackground = false
         resolving?.cancel()
         streams = null
         engine.stop()
@@ -183,6 +197,7 @@ class PlayerController(
     }
 
     private fun endAudio(status: PlayerStatus) {
+        fromBackground = false
         setStatus(status)
         host.stop()
         answerAudio(AudioResult.FAILED)
