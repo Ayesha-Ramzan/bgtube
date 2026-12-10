@@ -13,6 +13,11 @@ import com.bgtube.PlayerLauncher
 object BgTubePlayerLauncher : PlayerLauncher {
     const val EXTRA_URL = "com.bgtube.player.URL"
 
+    // App.onCreate touches this object first, before the overlay can search.
+    init {
+        NewPipeSource.init()
+    }
+
     override fun open(context: Context, url: String) {
         context.startActivity(
             Intent(context, MainActivity::class.java)

@@ -2,6 +2,12 @@ package com.bgtube.player
 
 import com.bgtube.ResolvedStreams
 
+/**
+ * The number YouTube labels a stream with ("720p") is the short side; comparing the pixel height
+ * would push vertical videos down to 360p under the cap.
+ */
+fun qualityOf(width: Int, height: Int): Int = if (width > 0 && height > 0) minOf(width, height) else height
+
 /** A video stream offered by the extractor. [muxed] means it already contains audio. */
 data class VideoCandidate(val url: String, val height: Int, val codec: String?, val muxed: Boolean)
 
@@ -20,7 +26,7 @@ data class StreamCandidates(
  * fallback); two different URLs must be merged by the player; a null `videoUrl` is audio only.
  */
 object StreamSelector {
-    private const val MAX_HEIGHT = 1080
+    private const val MAX_HEIGHT = 720
 
     fun select(candidates: StreamCandidates): ResolvedStreams {
         if (candidates.live) throw PlaybackException(PlaybackError.LIVE)
@@ -41,7 +47,7 @@ object StreamSelector {
         }
     }
 
-    /** Highest resolution up to the cap; at equal height the codec most phones decode in hardware. */
+    /** Highest resolution up to the cap (a faster start and less data than 1080p); at equal height the codec most phones decode in hardware. */
     private fun best(streams: List<VideoCandidate>): VideoCandidate? {
         // AV1 has no decoder on many older phones, so it is only used when nothing else exists.
         val decodable = streams.filter { codecRank(it.codec) > 0 }.ifEmpty { streams }

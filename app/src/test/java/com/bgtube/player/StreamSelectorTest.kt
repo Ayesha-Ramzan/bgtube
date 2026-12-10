@@ -21,7 +21,7 @@ class StreamSelectorTest {
     @Test
     fun mergesBestVideoUpToTheCapWithBestAudio() {
         val result = select(
-            listOf(video("4k", 2160), video("hd", 1080), video("sd", 360, muxed = true)),
+            listOf(video("4k", 2160), video("fhd", 1080), video("hd", 720), video("sd", 360, muxed = true)),
             listOf(audio("low", 48), audio("high", 128)),
         )
         assertEquals("https://v/hd", result.videoUrl)
@@ -30,9 +30,23 @@ class StreamSelectorTest {
     }
 
     @Test
+    fun takesTheSmallestStreamWhenAllAreAboveTheCap() {
+        val result = select(listOf(video("4k", 2160), video("fhd", 1080)), listOf(audio("a", 128)))
+        assertEquals("https://v/fhd", result.videoUrl)
+    }
+
+    @Test
+    fun qualityIsTheShortSide() {
+        assertEquals(720, qualityOf(width = 1280, height = 720))
+        assertEquals(720, qualityOf(width = 720, height = 1280))
+        // Unknown width: keep what is known.
+        assertEquals(480, qualityOf(width = 0, height = 480))
+    }
+
+    @Test
     fun prefersHardwareFriendlyCodecs() {
         val result = select(
-            listOf(video("av1", 1080, "av01.0"), video("vp9", 720, "vp9"), video("h264", 720)),
+            listOf(video("av1", 720, "av01.0"), video("vp9", 720, "vp9"), video("h264", 720)),
             listOf(audio("a", 128)),
         )
         assertEquals("https://v/h264", result.videoUrl)

@@ -10,6 +10,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -44,6 +45,18 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
                     .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                     .build(),
                 /* handleAudioFocus = */ true,
+            )
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(
+                        DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                        DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+                        // Start after 1 s of media instead of 2.5 s. The wait after a stall stays
+                        // at the default, so a slow network does not stutter more often.
+                        START_BUFFER_MS,
+                        DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                    )
+                    .build(),
             )
             .setHandleAudioBecomingNoisy(true)
             // Keeps CPU and Wi-Fi awake while playing with the screen off.
@@ -88,4 +101,8 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
     }
 
     override fun release() = exo.release()
+
+    private companion object {
+        const val START_BUFFER_MS = 1_000
+    }
 }
