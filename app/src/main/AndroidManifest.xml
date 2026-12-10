@@ -38,5 +38,9 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- The "Play as audio" notification button. -->
+        <receiver
+            android:name=".overlay.PlayAudioReceiver"
+            android:exported="false" />
     </application>
 </manifest>

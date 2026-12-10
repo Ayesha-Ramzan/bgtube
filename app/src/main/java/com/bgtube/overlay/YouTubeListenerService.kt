@@ -11,7 +11,8 @@ import android.service.notification.NotificationListenerService
 /**
  * Exists so the system grants us [MediaSessionManager.getActiveSessions] (it requires an enabled
  * notification listener). We never override the notification callbacks: no notification is read.
- * Only package, playback state and title/artist of sessions are copied, and never logged.
+ * Only package, playback state (with position) and title/artist of sessions are copied, and never
+ * logged.
  */
 class YouTubeListenerService : NotificationListenerService() {
 
@@ -25,6 +26,35 @@ class YouTubeListenerService : NotificationListenerService() {
     // Hosted here rather than in a foreground service: the system keeps this listener bound, so
     // there is no background service start that Android could refuse.
     private var bubble: BubbleController? = null
+    private var audioOffer: AudioOfferController? = null
+
+    private val youTube = object : YouTubeControls {
+        override fun reading(): SessionReading? {
+            val controller = youTubeSession() ?: return null
+            // Detection only describes playing sessions; here a paused one counts too.
+            val video = YouTubePlaybackDetector.detect(
+                listOf(controller.toSnapshot().copy(playback = SessionPlayback.PLAYING)),
+            ) ?: return null
+            val position = controller.playbackState?.let {
+                SessionPosition(
+                    positionMs = it.position,
+                    updatedAtMs = it.lastPositionUpdateTime,
+                    speed = it.playbackSpeed,
+                    advancing = it.state == PlaybackState.STATE_PLAYING,
+                )
+            }
+            return SessionReading(video, position)
+        }
+
+        override fun pause() = pauseYouTube()
+
+        override fun resume(video: DetectedVideo) {
+            val controller = youTubeSession() ?: return
+            if (controller.playbackState?.state == PlaybackState.STATE_PAUSED && reading()?.video == video) {
+                controller.transportControls.play()
+            }
+        }
+    }
 
     override fun onListenerConnected() {
         val component = ComponentName(this, YouTubeListenerService::class.java)
@@ -39,6 +69,8 @@ class YouTubeListenerService : NotificationListenerService() {
         }
         bubble?.stop()
         bubble = BubbleController(this, OverlayWiring.playerLauncher, ::pauseYouTube).also { it.start() }
+        audioOffer?.stop()
+        audioOffer = AudioOfferController(this, OverlayWiring.playerLauncher, youTube).also { it.start() }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -46,18 +78,24 @@ class YouTubeListenerService : NotificationListenerService() {
         bubble?.onScreenChanged()
     }
 
+    /** The playing YouTube session if there is one, else any YouTube session. */
+    private fun youTubeSession(): MediaController? {
+        val sessions = callbacks.keys.filter { it.packageName == YouTubePlaybackDetector.YOUTUBE_PACKAGE }
+        return sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            ?: sessions.firstOrNull()
+    }
+
     private fun pauseYouTube() {
-        callbacks.keys
-            .firstOrNull {
-                it.packageName == YouTubePlaybackDetector.YOUTUBE_PACKAGE &&
-                    it.playbackState?.state == PlaybackState.STATE_PLAYING
-            }
+        youTubeSession()
+            ?.takeIf { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?.transportControls?.pause()
     }
 
     override fun onListenerDisconnected() {
         bubble?.stop()
         bubble = null
+        audioOffer?.stop()
+        audioOffer = null
         manager?.removeOnActiveSessionsChangedListener(sessionsListener)
         manager = null
         untrackAll()

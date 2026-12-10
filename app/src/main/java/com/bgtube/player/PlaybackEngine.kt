@@ -7,6 +7,9 @@ interface PlaybackEngine {
     /** Called when a loaded stream fails to play (expired URL, no decoder, network lost). */
     var onError: (() -> Unit)?
 
+    /** Called each time enough is buffered to play. */
+    var onReady: (() -> Unit)?
+
     val positionMs: Long
 
     /** The user's intent: stays true while audio focus is only lost for a moment. */
