@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BGTube: background player for Android</title>
 <style>
-:root{--red:#c62828;--ink:#16141a;--muted:#5f5b66;--bg:#fff;--soft:#f6f4f7;--line:#e6e2e9}
-:root[data-theme="dark"]{--ink:#f2eff5;--muted:#aba5b3;--bg:#121015;--soft:#1c1921;--line:#2e2a35;color-scheme:dark}
+:root{--red:#f00;--ink:#0f0f0f;--muted:#606060;--bg:#fff;--soft:#f7f7f7;--line:#e5e5e5}
+:root[data-theme="dark"]{--ink:#f1f1f1;--muted:#aaa;--bg:#0f0f0f;--soft:#1c1c1c;--line:#303030;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
 .wrap{max-width:1000px;margin:0 auto;padding:0 20px}
@@ -44,19 +44,21 @@ document.documentElement.dataset.theme=t==="dark"?"dark":"light";
 
 <div class="hero">
   <h1>Keep listening.<br>Even with the screen off.</h1>
-  <p>Paste a video link and play it in the background, as video or audio only.</p>
+  <p>BGTube plays YouTube links and your own video and music files in the background, as video or audio only.</p>
   <a class="btn" href="BGTube.apk" download>Download for Android</a>
-  <div class="meta">Version 0.1.0 · 16 MB · Android 8.0 or newer · Early test build</div>
+  <div class="meta">Version 0.1.0 · 15 MB · Android 8.0 or newer · Early test build</div>
   <div id="desktop">BGTube is an Android app. It cannot be installed on a computer or iPhone. Open this page on your Android phone to install it.</div>
 </div>
 
 <section>
-  <h2>Features</h2>
+  <h2>What BGTube does</h2>
   <div class="grid">
     <div class="card"><h3>Background playback</h3><p>Keeps playing on the home screen, in other apps and with the screen off.</p></div>
     <div class="card"><h3>Video or audio only</h3><p>Switch modes without losing your place. Audio only uses less data.</p></div>
-    <div class="card"><h3>Notification controls</h3><p>Play and pause from the notification or lock screen.</p></div>
-    <div class="card"><h3>Floating button</h3><p>Optional: while the YouTube app is playing, tap the button to open that video in BGTube.</p></div>
+    <div class="card"><h3>Your own files</h3><p>Open a video or song from your phone, or use Share and "Open with" from the gallery.</p></div>
+    <div class="card"><h3>Player controls</h3><p>Speed up to 2x, quality choice, 10 second skip, full screen and a touch lock.</p></div>
+    <div class="card"><h3>Play as audio</h3><p>While YouTube is playing, a notification offers to continue that video as audio.</p></div>
+    <div class="card"><h3>Floating button</h3><p>Optional: tap the button over YouTube to open the same video in BGTube.</p></div>
   </div>
 </section>
 
@@ -75,7 +77,7 @@ document.documentElement.dataset.theme=t==="dark"?"dark":"light";
   <details><summary>Why does my phone show a warning?</summary><p>The app is installed from a file, not from the Play Store, so Android asks you to confirm. Only install it if you trust the person who shared it.</p></details>
   <details><summary>Why does the floating button need permissions?</summary><p>It needs notification access to see whether YouTube is playing, and "display over other apps" to draw the button. Both are optional.</p></details>
   <details><summary>What does not work yet?</summary><p>Live streams are not supported. The floating button sometimes cannot find the exact video. Some phones stop background apps unless you allow background activity in battery settings.</p></details>
-  <details><summary>How can I check the file?</summary><p>SHA-256: <code id="sha">a5720b5fce604967b54454e88f69a0271d0e13cf8636a3b5ba658b32d326e51b</code></p></details>
+  <details><summary>How can I check the file?</summary><p>SHA-256: <code id="sha">f4eb7fc534f057b10317e436b9c6f5d85a55b0f68da18a3266735b3d86578565</code></p></details>
 </section>
 
 <footer>BGTube is an independent project. It is not affiliated with or endorsed by YouTube or Google.</footer>
