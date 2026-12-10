@@ -8,7 +8,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Search boundary so tests never touch the network. */
 fun interface VideoSearch {
     /** Blocking; throws on network or extraction failure. */
     fun search(query: String): List<SearchCandidate>
@@ -25,14 +24,12 @@ sealed interface HandoffResult {
     }
 }
 
-/** Resolves what YouTube is playing to a link, off the main thread and within [timeoutMs]. */
 class Handoff(
     private val search: VideoSearch,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val timeoutMs: Long = TIMEOUT_MS,
 ) {
-    // Separate scope: a blocking socket read ignores cancellation, so the caller must be able to
-    // stop waiting without waiting for the request itself to end.
+    // Separate scope: a socket read ignores cancellation, and the caller must not wait for it.
     private val searchScope = CoroutineScope(SupervisorJob() + dispatcher)
 
     suspend fun resolve(video: DetectedVideo): HandoffResult {

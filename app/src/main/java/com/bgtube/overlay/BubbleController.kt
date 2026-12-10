@@ -9,7 +9,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/** Connects detection, the bubble window and the tap hand-off. Main thread only. */
+/** Main thread only. */
 internal class BubbleController(
     private val context: Context,
     private val launcher: PlayerLauncher,

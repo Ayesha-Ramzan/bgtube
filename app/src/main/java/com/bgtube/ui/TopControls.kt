@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import com.bgtube.player.PlaybackMode
 import com.bgtube.player.PlayerStatus
 
-/** There is something to stop while a video loads or is loaded. */
 fun canStop(status: PlayerStatus): Boolean =
     status == PlayerStatus.Loading || status is PlayerStatus.Ready
 

@@ -6,10 +6,7 @@ import com.bgtube.AudioResult
 import com.bgtube.MainActivity
 import com.bgtube.PlayerLauncher
 
-/**
- * Opens BGTube's player screen. The link travels unvalidated on purpose: [MainActivity] is exported,
- * so the receiving side must parse it anyway and can show the user why a bad link was refused.
- */
+/** The link is passed on unvalidated: [MainActivity] is exported and has to parse it anyway. */
 object BgTubePlayerLauncher : PlayerLauncher {
     const val EXTRA_URL = "com.bgtube.player.URL"
 

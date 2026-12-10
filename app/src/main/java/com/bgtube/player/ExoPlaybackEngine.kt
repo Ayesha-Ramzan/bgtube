@@ -32,7 +32,6 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
         ),
     )
 
-    /** For the video surface and the media session. */
     val player: Player get() = exo
 
     override var onError: (() -> Unit)? = null
@@ -57,8 +56,7 @@ class ExoPlaybackEngine(context: Context) : PlaybackEngine {
                     .setBufferDurationsMs(
                         DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
                         DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
-                        // Start after 1 s of media instead of 2.5 s. The wait after a stall stays
-                        // at the default, so a slow network does not stutter more often.
+                        // Faster start; the default after a stall avoids more stutter on slow networks.
                         START_BUFFER_MS,
                         DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
                     )

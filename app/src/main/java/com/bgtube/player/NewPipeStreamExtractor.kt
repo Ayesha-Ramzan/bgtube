@@ -10,10 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * [StreamExtractor] backed by NewPipeExtractor. Every failure leaves as a [PlaybackException].
- * [fetch] is the only part that touches the network, so tests replace it.
- */
+/** Every failure leaves as a [PlaybackException]. */
 class NewPipeStreamExtractor(
     private val fetch: (canonicalUrl: String) -> StreamCandidates = NewPipeSource::fetch,
     private val timeoutMillis: Long = 30_000,
@@ -23,8 +20,7 @@ class NewPipeStreamExtractor(
 
     override suspend fun resolve(url: String): ResolvedStreams {
         val ref = YouTubeUrlParser.parse(url) ?: throw PlaybackException(PlaybackError.INVALID_LINK)
-        // The blocking fetch runs outside the caller's job: a socket read ignores cancellation, and a
-        // child coroutine would hold the caller past the timeout until the read returned.
+        // Outside the caller's job: a socket read ignores cancellation and would outlast the timeout.
         val work = scope.async { StreamSelector.select(fetch(ref.canonicalUrl)) }
         try {
             return withTimeoutOrNull(timeoutMillis) { work.await() }

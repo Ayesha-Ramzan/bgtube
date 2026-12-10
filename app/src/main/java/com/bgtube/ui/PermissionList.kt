@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.bgtube.overlay.OverlayPermissions
 import com.bgtube.overlay.RequiredPermission
 
-/** The card with the two permissions the floating icon needs. */
 @Composable
 internal fun PermissionList(permissions: OverlayPermissions, onGrant: (RequiredPermission) -> Unit) {
     Surface(
@@ -37,7 +36,6 @@ internal fun PermissionList(permissions: OverlayPermissions, onGrant: (RequiredP
 
 @Composable
 private fun PermissionRow(permission: RequiredPermission, allowed: Boolean, onGrant: () -> Unit) {
-    // Shorter than RequiredPermission.why, which runs to several lines.
     val (name, why) = when (permission) {
         RequiredPermission.NOTIFICATION_ACCESS ->
             "Notification access" to "Reads only what the YouTube app is playing."

@@ -3,11 +3,7 @@ package com.bgtube.player
 import com.bgtube.ResolvedStreams
 import com.bgtube.VideoQuality
 
-/**
- * The tier YouTube labels a stream with ("720p60" is 720). The pixel height is not it: a vertical
- * video would drop to 360p under the cap and a wide one would match no picker entry. Without a
- * label, the short side is the closest.
- */
+/** YouTube's labelled tier ("720p60" is 720). Pixel height is wrong for vertical and wide videos. */
 fun qualityOf(label: String?, width: Int, height: Int): Int =
     label?.substringBefore('p')?.toIntOrNull()
         ?: if (width > 0 && height > 0) minOf(width, height) else height
@@ -25,10 +21,7 @@ data class StreamCandidates(
     val audio: List<AudioCandidate>,
 )
 
-/**
- * Picks what to play. In the result, `videoUrl == audioUrl` means one muxed stream (progressive
- * fallback); two different URLs must be merged by the player; a null `videoUrl` is audio only.
- */
+/** In the result, `videoUrl == audioUrl` is one muxed stream and a null `videoUrl` is audio only. */
 object StreamSelector {
     private const val MAX_HEIGHT = 720
     private val PICKABLE_HEIGHTS = listOf(1080, 720, 480, 360)
@@ -65,7 +58,7 @@ object StreamSelector {
             }
         }
 
-    /** Highest resolution up to the cap (a faster start and less data than 1080p); at equal height the codec most phones decode in hardware. */
+    /** Capped for a faster start; ties go to the codec most phones decode in hardware. */
     private fun best(streams: List<VideoCandidate>, cap: Int = MAX_HEIGHT): VideoCandidate? {
         val decodable = decodable(streams)
         val capped = decodable.filter { it.height <= cap }

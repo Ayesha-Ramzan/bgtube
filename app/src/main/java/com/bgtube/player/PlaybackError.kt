@@ -12,7 +12,6 @@ import org.schabi.newpipe.extractor.exceptions.YoutubeMusicPremiumContentExcepti
 import java.io.IOException
 import java.io.InterruptedIOException
 
-/** Everything that can go wrong between a link or file and a playing video. */
 enum class PlaybackError {
     INVALID_LINK,
     AGE_RESTRICTED,
@@ -30,10 +29,7 @@ enum class PlaybackError {
     FILE_UNSUPPORTED,
 }
 
-/**
- * Carries only the typed [error]. The original throwable is deliberately dropped: extractor and
- * HTTP exceptions embed request URLs, which must never reach a log or a crash report.
- */
+/** Drops the cause on purpose: extractor and HTTP exceptions embed request URLs. */
 class PlaybackException(val error: PlaybackError) : Exception(error.name)
 
 fun Throwable.toPlaybackError(): PlaybackError = when (this) {

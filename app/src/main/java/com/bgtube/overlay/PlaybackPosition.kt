@@ -1,8 +1,8 @@
 package com.bgtube.overlay
 
 /**
- * A session's PlaybackState position. It is only refreshed on changes (play, seek, speed), so while
- * playing the real position has moved on since [updatedAtMs] (elapsed-realtime clock).
+ * PlaybackState only refreshes its position on play, seek or speed changes, so a playing one is
+ * extrapolated from [updatedAtMs] (elapsed-realtime clock).
  */
 internal data class SessionPosition(
     val positionMs: Long,
@@ -20,13 +20,9 @@ internal data class SessionPosition(
     }
 }
 
-/** What YouTube's session says at one moment, playing or not. */
 internal data class SessionReading(val video: DetectedVideo, val position: SessionPosition?)
 
-/**
- * Where to continue [tapped]. YouTube keeps playing while we search, so the position is read again
- * just before loading; if it has moved on to another video by then, that position would be wrong.
- */
+/** YouTube plays on while we search, so read again, unless it has moved to another video. */
 internal fun startPositionMs(
     tapped: DetectedVideo,
     positionAtTapMs: Long,

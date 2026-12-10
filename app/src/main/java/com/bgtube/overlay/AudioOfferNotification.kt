@@ -22,7 +22,6 @@ class PlayAudioReceiver : BroadcastReceiver() {
     }
 }
 
-/** Draws [OfferNotification]; all decisions are made before it gets here. */
 internal class AudioOfferNotification(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 

@@ -20,10 +20,6 @@ import com.bgtube.MainActivity
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
-/**
- * Keeps playback alive behind other apps and with the screen off. Media3 posts the notification and
- * moves the service in and out of the foreground as playback starts and pauses.
- */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null

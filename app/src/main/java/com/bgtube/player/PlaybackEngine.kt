@@ -2,12 +2,10 @@ package com.bgtube.player
 
 import com.bgtube.ResolvedStreams
 
-/** What [PlayerController] needs from a media player; tests use a fake, the app uses [ExoPlaybackEngine]. */
 interface PlaybackEngine {
-    /** Called when a loaded stream fails to play (expired URL, no decoder, network lost). */
     var onError: (() -> Unit)?
 
-    /** Called each time enough is buffered to play. */
+    /** Fires again after every rebuffer. */
     var onReady: (() -> Unit)?
 
     val positionMs: Long

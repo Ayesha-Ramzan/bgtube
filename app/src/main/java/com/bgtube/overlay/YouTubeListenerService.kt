@@ -17,11 +17,8 @@ import androidx.media3.session.DefaultMediaNotificationProvider
 import com.bgtube.EXTRA_ON_SWIPE
 
 /**
- * Exists so the system grants us [MediaSessionManager.getActiveSessions] (it requires an enabled
- * notification listener). No other app's notification is read: the removal callback returns at once
- * unless the notification is BGTube's own.
- * Only package, playback state (with position) and title/artist of sessions are copied, and never
- * logged.
+ * [MediaSessionManager.getActiveSessions] requires an enabled notification listener. Privacy: other
+ * apps' notifications are never read, and session data is never logged.
  */
 @OptIn(UnstableApi::class) // Only for the id of Media3's notification.
 class YouTubeListenerService : NotificationListenerService() {
@@ -167,16 +164,19 @@ class YouTubeListenerService : NotificationListenerService() {
         YouTubePlaybackState.update(controllers.map { it.toSnapshot() })
     }
 
-    private fun MediaController.toSnapshot() = SessionSnapshot(
-        packageName = packageName,
-        playback = when (playbackState?.state) {
-            PlaybackState.STATE_PLAYING -> SessionPlayback.PLAYING
-            PlaybackState.STATE_PAUSED -> SessionPlayback.PAUSED
-            PlaybackState.STATE_STOPPED, PlaybackState.STATE_NONE -> SessionPlayback.STOPPED
-            else -> SessionPlayback.OTHER
-        },
+    private fun MediaController.toSnapshot(): SessionSnapshot {
         // Metadata is only copied for YouTube; other apps' titles are never touched.
-        title = if (packageName == YouTubePlaybackDetector.YOUTUBE_PACKAGE) metadata?.getText(MediaMetadata.METADATA_KEY_TITLE) else null,
-        artist = if (packageName == YouTubePlaybackDetector.YOUTUBE_PACKAGE) metadata?.getText(MediaMetadata.METADATA_KEY_ARTIST) else null,
-    )
+        val youTubeMetadata = if (packageName == YouTubePlaybackDetector.YOUTUBE_PACKAGE) metadata else null
+        return SessionSnapshot(
+            packageName = packageName,
+            playback = when (playbackState?.state) {
+                PlaybackState.STATE_PLAYING -> SessionPlayback.PLAYING
+                PlaybackState.STATE_PAUSED -> SessionPlayback.PAUSED
+                PlaybackState.STATE_STOPPED, PlaybackState.STATE_NONE -> SessionPlayback.STOPPED
+                else -> SessionPlayback.OTHER
+            },
+            title = youTubeMetadata?.getText(MediaMetadata.METADATA_KEY_TITLE),
+            artist = youTubeMetadata?.getText(MediaMetadata.METADATA_KEY_ARTIST),
+        )
+    }
 }

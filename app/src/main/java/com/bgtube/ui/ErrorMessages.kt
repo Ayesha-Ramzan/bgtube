@@ -2,7 +2,6 @@ package com.bgtube.ui
 
 import com.bgtube.player.PlaybackError
 
-/** What the screen says for each failure. */
 internal fun PlaybackError.message(): String = when (this) {
     PlaybackError.INVALID_LINK -> "That is not a YouTube video link."
     PlaybackError.AGE_RESTRICTED -> "This video is age-restricted and cannot be played."

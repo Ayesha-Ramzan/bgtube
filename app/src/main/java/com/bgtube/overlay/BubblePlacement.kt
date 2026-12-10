@@ -8,7 +8,7 @@ data class BubblePosition(val onRight: Boolean, val yFraction: Float)
 
 data class PixelPoint(val x: Int, val y: Int)
 
-/** Pure bubble geometry; [size] is the bubble's width and height in pixels. */
+/** [size] is the bubble's width and height in pixels. */
 object BubblePlacement {
     val DEFAULT = BubblePosition(onRight = true, yFraction = 0.35f)
 
@@ -20,7 +20,6 @@ object BubblePlacement {
         )
     }
 
-    /** Where a bubble released at [x], [y] comes to rest: the nearer side edge. */
     fun snap(x: Int, y: Int, screenWidth: Int, screenHeight: Int, size: Int): BubblePosition {
         val room = (screenHeight - size).coerceAtLeast(1)
         return BubblePosition(
@@ -29,6 +28,5 @@ object BubblePlacement {
         )
     }
 
-    /** A finger that moved less than [slop] is a tap, not a drag. */
     fun isDrag(dx: Float, dy: Float, slop: Int): Boolean = abs(dx) > slop || abs(dy) > slop
 }
