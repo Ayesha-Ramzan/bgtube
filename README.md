@@ -22,7 +22,3 @@ Early test build (0.1.0), Android 8.0 or newer. Not affiliated with YouTube or G
 ```
 
 The download page is `website/index.html`; put the APK next to it as `BGTube.apk`.
-
-## Docs
-
-See `CLAUDE.md`, `kb/plan.md`, `kb/decisions.md`.

@@ -12,3 +12,9 @@ local.properties
 .claude/team/runtime/
 .claude/team/state/
 __pycache__/
+
+# Team workflow stays on the owner machine, not on GitHub.
+CLAUDE.md
+kb/
+.claude/
+.github/
